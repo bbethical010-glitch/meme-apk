@@ -451,7 +451,7 @@ export const ShareModal: React.FC<ShareModalProps> = memo(({
               </h4>
               <p
                 style={{
-                  fontFamily: 'monospace',
+                  fontFamily: 'Anton, sans-serif',
                   fontSize: '11px',
                   fontWeight: 700,
                   color: '#171717',
@@ -725,7 +725,7 @@ export const ShareModal: React.FC<ShareModalProps> = memo(({
                   <span
                     style={{
                       fontSize: '10px',
-                      fontFamily: 'monospace',
+                      fontFamily: 'Anton, sans-serif',
                       color: '#ADFF2F',
                       fontWeight: 700,
                       display: 'block',
@@ -1103,7 +1103,7 @@ export const ShareModal: React.FC<ShareModalProps> = memo(({
                   justifyContent: 'center',
                   gap: '6px',
                   fontSize: '12px',
-                  fontFamily: 'monospace',
+                  fontFamily: 'Anton, sans-serif',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                 }}
@@ -1125,7 +1125,7 @@ export const ShareModal: React.FC<ShareModalProps> = memo(({
                   justifyContent: 'center',
                   gap: '6px',
                   fontSize: '12px',
-                  fontFamily: 'monospace',
+                  fontFamily: 'Anton, sans-serif',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                 }}

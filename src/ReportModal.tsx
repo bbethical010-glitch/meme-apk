@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Flag,
@@ -61,6 +61,21 @@ export default function ReportModal({
   const [details, setDetails] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Always reset the comment section and reasons every time the modal is opened or meme changes
+  useEffect(() => {
+    if (isOpen) {
+      setDetails('');
+      setSelectedReason(REPORT_REASONS[0].label);
+      setErrorMsg('');
+    }
+  }, [isOpen, meme?.url, meme?.id]);
+
+  const handleClose = () => {
+    setDetails('');
+    setErrorMsg('');
+    onClose();
+  };
+
   if (!isOpen || !meme) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -71,6 +86,8 @@ export default function ReportModal({
     }
     setErrorMsg('');
     await onSubmitReport(selectedReason, details.trim());
+    setDetails('');
+    setErrorMsg('');
   };
 
   return (
@@ -85,7 +102,7 @@ export default function ReportModal({
             </span>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="w-8 h-8 flex items-center justify-center border-[2px] border-outline bg-surface-container hover:bg-error-container hover:text-white transition-colors"
           >
             <X size={16} />
@@ -175,7 +192,7 @@ export default function ReportModal({
           <div className="flex gap-2 mt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               disabled={isSubmitting}
               className="flex-1 bg-surface-container-high border-[2px] border-outline py-2.5 font-label-xl text-[13px] uppercase text-outline active:scale-[0.98] transition-all disabled:opacity-50"
             >

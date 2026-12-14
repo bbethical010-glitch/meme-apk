@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Meme Capsule — Brag Video</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <style>
+      @font-face {
+        font-family: 'Anton';
+        src: url('assets/fonts/anton.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Oswald';
+        src: url('assets/fonts/oswald.woff2') format('woff2');
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Chivo';
+        src: url('assets/fonts/chivo.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Chivo';
+        src: url('assets/fonts/chivo.woff2') format('woff2');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        src: url('assets/fonts/jetbrains-mono.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: #131313;
+        color: #e5e2e1;
+        font-family: Chivo, system-ui, sans-serif;
+        overflow: hidden;
+      }
+
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+
+      /* ─── Scene 1: Hook ─── */
+      #scene-hook {
+        background: #131313;
+      }
+      #hook-text {
+        font-family: Anton, sans-serif;
+        font-size: 88px;
+        color: #e5e2e1;
+        text-align: center;
+        line-height: 1.1;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      #hook-brand {
+        font-family: Anton, sans-serif;
+        font-size: 56px;
+        color: #9b30ff;
+        text-align: center;
+        margin-top: 24px;
+        letter-spacing: 3px;
+      }
+
+      /* ─── Scene 2: HIT ME Button ─── */
+      #scene-button {
+        background: #131313;
+      }
+      .phone-frame {
+        width: 360px;
+        height: 640px;
+        background: #131313;
+        border: 3px solid #333;
+        border-radius: 32px;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 60px rgba(155, 48, 255, 0.15);
+      }
+      .phone-header {
+        position: absolute;
+        top: 16px;
+        left: 20px;
+        right: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .phone-header .app-title {
+        font-family: Anton, sans-serif;
+        font-size: 18px;
+        color: #9b30ff;
+        letter-spacing: 1px;
+      }
+      .streak-badge {
+        background: #f4c300;
+        color: #131313;
+        font-family: Oswald, sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 3px 10px;
+        border: 2px solid #131313;
+        border-radius: 4px;
+        box-shadow: 2px 2px 0 #131313;
+      }
+      .hit-me-btn {
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: #9b30ff;
+        border: 4px solid #131313;
+        box-shadow: 6px 6px 0 #131313, 0 0 40px rgba(155, 48, 255, 0.5), 0 0 80px rgba(155, 48, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: Anton, sans-serif;
+        font-size: 52px;
+        color: #fdf2ff;
+        letter-spacing: 3px;
+        cursor: pointer;
+      }
+      .secondary-btns {
+        display: flex;
+        gap: 12px;
+        margin-top: 24px;
+      }
+      .sec-btn {
+        font-family: Oswald, sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 16px;
+        border: 2px solid #131313;
+        border-radius: 4px;
+        box-shadow: 3px 3px 0 #131313;
+        letter-spacing: 1px;
+      }
+      .sec-btn.gold { background: #f4c300; color: #131313; }
+      .sec-btn.pink { background: #dd0061; color: #fdf2ff; }
+      .tap-indicator {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.15);
+        border: 2px solid rgba(255,255,255,0.3);
+        pointer-events: none;
+      }
+
+      /* ─── Scene 3: Hacker Console ─── */
+      #scene-hacker {
+        background: #0a0a0a;
+        padding: 60px 120px;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .console-window {
+        width: 900px;
+        background: #0e0e0e;
+        border: 2px solid #333;
+        border-radius: 12px;
+        padding: 32px 40px;
+        box-shadow: 0 0 40px rgba(155, 48, 255, 0.08);
+      }
+      .console-header {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+      .console-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+      .console-dot.red { background: #ff5f56; }
+      .console-dot.yellow { background: #ffbd2e; }
+      .console-dot.green { background: #27c93f; }
+      .console-line {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 20px;
+        line-height: 2;
+        color: #27c93f;
+      }
+      .console-line .prefix {
+        color: #9b30ff;
+      }
+      .console-line .status {
+        color: #f4c300;
+      }
+      .progress-bar-container {
+        margin-top: 20px;
+        height: 8px;
+        background: #1a1a1a;
+        border-radius: 4px;
+        overflow: hidden;
+        border: 1px solid #333;
+      }
+      .progress-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #9b30ff, #dd0061);
+        border-radius: 4px;
+        width: 0%;
+      }
+
+      /* ─── Scene 4: Card Stack ─── */
+      #scene-cards {
+        background: #131313;
+      }
+      .card-stack-container {
+        position: relative;
+        width: 340px;
+        height: 440px;
+      }
+      .meme-card {
+        position: absolute;
+        width: 320px;
+        height: 420px;
+        background: #1c1b1b;
+        border: 3px solid #353534;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 4px 4px 0 #0a0a0a;
+      }
+      .meme-card .card-image {
+        width: 100%;
+        height: 340px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 80px;
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+      }
+      .meme-card .card-footer {
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .card-footer .card-title {
+        font-family: Chivo, sans-serif;
+        font-size: 14px;
+        color: #e5e2e1;
+        font-weight: 600;
+      }
+      .card-footer .card-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .card-action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 2px solid #353534;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        background: #201f1f;
+      }
+      .swipe-label {
+        position: absolute;
+        top: 50%;
+        font-family: Anton, sans-serif;
+        font-size: 48px;
+        letter-spacing: 4px;
+        padding: 8px 24px;
+        border: 4px solid;
+        border-radius: 12px;
+        transform: translateY(-50%) rotate(-15deg);
+      }
+      .swipe-label.keep {
+        right: 20px;
+        color: #27c93f;
+        border-color: #27c93f;
+        background: rgba(39, 201, 63, 0.1);
+      }
+      .swipe-label.skip {
+        left: 20px;
+        color: #ff5f56;
+        border-color: #ff5f56;
+        background: rgba(255, 95, 86, 0.1);
+        transform: translateY(-50%) rotate(15deg);
+      }
+      .cta-bar {
+        display: flex;
+        gap: 10px;
+        margin-top: 24px;
+      }
+      .cta-btn {
+        font-family: Oswald, sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 18px;
+        border: 2px solid #131313;
+        border-radius: 6px;
+        box-shadow: 3px 3px 0 #131313;
+        letter-spacing: 1px;
+        color: #131313;
+      }
+      .cta-btn.like { background: #f4c300; }
+      .cta-btn.vault { background: #9b30ff; color: #fdf2ff; }
+      .cta-btn.pin { background: #dd0061; color: #fdf2ff; }
+      .cta-btn.share { background: #e5e2e1; }
+
+      /* ─── Scene 5: Feature Cards ─── */
+      #scene-features {
+        background: #131313;
+        gap: 28px;
+      }
+      .feature-card {
+        width: 700px;
+        padding: 24px 32px;
+        border: 3px solid #131313;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        box-shadow: 4px 4px 0 #131313;
+      }
+      .feature-card .fc-icon {
+        font-size: 40px;
+        flex-shrink: 0;
+      }
+      .feature-card .fc-content {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .fc-title {
+        font-family: Oswald, sans-serif;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: 2px;
+      }
+      .fc-desc {
+        font-family: Chivo, sans-serif;
+        font-size: 16px;
+        color: #988ca1;
+      }
+      .feature-card.purple {
+        background: #1a0a2e;
+        border-color: #9b30ff;
+      }
+      .feature-card.purple .fc-title { color: #dcb8ff; }
+      .feature-card.gold {
+        background: #1a1500;
+        border-color: #f4c300;
+      }
+      .feature-card.gold .fc-title { color: #ffe08b; }
+      .feature-card.pink {
+        background: #1a000a;
+        border-color: #dd0061;
+      }
+      .feature-card.pink .fc-title { color: #ffb1c0; }
+
+      /* ─── Scene 6: Share Sheet ─── */
+      #scene-share {
+        background: #131313;
+      }
+      .share-sheet-container {
+        position: relative;
+        width: 380px;
+        height: 580px;
+      }
+      .share-phone {
+        width: 380px;
+        height: 580px;
+        background: #131313;
+        border: 3px solid #333;
+        border-radius: 32px;
+        position: relative;
+        overflow: hidden;
+      }
+      .share-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+      }
+      .share-bottom-sheet {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: #201f1f;
+        border-top: 3px solid #353534;
+        border-radius: 24px 24px 0 0;
+        padding: 20px 24px 28px;
+      }
+      .share-handle {
+        width: 40px;
+        height: 4px;
+        background: #353534;
+        border-radius: 2px;
+        margin: 0 auto 16px;
+      }
+      .share-preview {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        background: #1c1b1b;
+        border: 2px solid #353534;
+        border-radius: 10px;
+        margin-bottom: 16px;
+      }
+      .share-thumb {
+        width: 56px;
+        height: 56px;
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+        border-radius: 8px;
+        border: 2px solid #353534;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+      }
+      .share-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .share-meta .payload-tag {
+        font-family: Oswald, sans-serif;
+        font-size: 11px;
+        color: #27c93f;
+        letter-spacing: 1px;
+      }
+      .share-meta .file-info {
+        font-family: Chivo, sans-serif;
+        font-size: 12px;
+        color: #988ca1;
+      }
+      .dispatch-label {
+        font-family: Oswald, sans-serif;
+        font-size: 13px;
+        color: #9b30ff;
+        letter-spacing: 2px;
+        margin-bottom: 12px;
+      }
+      .social-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .social-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 12px 8px;
+        background: #1c1b1b;
+        border: 2px solid #353534;
+        border-radius: 10px;
+      }
+      .social-btn .social-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        font-weight: bold;
+        color: white;
+      }
+      .social-btn .social-name {
+        font-family: Chivo, sans-serif;
+        font-size: 10px;
+        color: #988ca1;
+      }
+      .social-icon.whatsapp { background: #25D366; }
+      .social-icon.instagram { background: linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+      .social-icon.facebook { background: #1877F2; }
+      .social-icon.twitter { background: #1c1b1b; border: 1px solid #353534; }
+      .social-icon.telegram { background: #0088cc; }
+      .social-icon.discord { background: #5865F2; }
+      .more-options-btn {
+        width: 100%;
+        padding: 12px;
+        background: #FF8C00;
+        border: 2px solid #131313;
+        border-radius: 8px;
+        box-shadow: 3px 3px 0 #131313;
+        font-family: Oswald, sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        color: #131313;
+        letter-spacing: 2px;
+        text-align: center;
+      }
+      .wa-highlight {
+        position: absolute;
+        inset: -3px;
+        border: 3px solid #25D366;
+        border-radius: 12px;
+        box-shadow: 0 0 12px rgba(37, 211, 102, 0.4);
+        pointer-events: none;
+      }
+
+      /* ─── Scene 7: Outro ─── */
+      #scene-outro {
+        background: #131313;
+      }
+      #outro-tagline {
+        font-family: Anton, sans-serif;
+        font-size: 72px;
+        color: #e5e2e1;
+        text-align: center;
+        line-height: 1.2;
+        letter-spacing: 3px;
+      }
+      #outro-brand {
+        font-family: Anton, sans-serif;
+        font-size: 42px;
+        color: #9b30ff;
+        text-align: center;
+        margin-top: 20px;
+        letter-spacing: 4px;
+      }
+      #outro-play {
+        font-family: Chivo, sans-serif;
+        font-size: 18px;
+        color: #988ca1;
+        text-align: center;
+        margin-top: 16px;
+        letter-spacing: 1px;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="meme-capsule-brag"
+      data-start="0"
+      data-width="1920"
+      data-height="1080"
+      data-duration="30"
+    >
+      <!-- ═══ Scene 1: Hook — 0-3s ═══ -->
+      <section id="scene-hook" class="clip" data-start="0" data-duration="3" data-track-index="0">
+        <div id="hook-text">ALGORITHMS WERE<br/>A MISTAKE.</div>
+        <div id="hook-brand">MEME CAPSULE 💊</div>
+      </section>
+
+      <!-- ═══ Scene 2: HIT ME Button — 3-8s ═══ -->
+      <section id="scene-button" class="clip" data-start="3" data-duration="5" data-track-index="0">
+        <div class="phone-frame" id="phone-frame">
+          <div class="phone-header">
+            <span class="app-title">MEME CAPSULE</span>
+            <span class="streak-badge" id="streak-badge">🔥 12</span>
+          </div>
+          <div class="hit-me-btn" id="hit-me-btn">HIT ME</div>
+          <div class="secondary-btns">
+            <div class="sec-btn gold" id="bonus-btn">⚡ BONUS DROP</div>
+            <div class="sec-btn pink" id="triple-btn">🎯 TRIPLE DROP</div>
+          </div>
+          <div class="tap-indicator" id="tap-indicator" style="opacity: 0; left: 150px; top: 280px;"></div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 3: Hacker Console — 8-12s ═══ -->
+      <section id="scene-hacker" class="clip" data-start="8" data-duration="4" data-track-index="0">
+        <div class="console-window" id="console-window">
+          <div class="console-header">
+            <div class="console-dot red"></div>
+            <div class="console-dot yellow"></div>
+            <div class="console-dot green"></div>
+          </div>
+          <div class="console-line" id="line-1"><span class="prefix">▶</span> CHECKING REDDIT RELAY... <span class="status">[OK]</span></div>
+          <div class="console-line" id="line-2"><span class="prefix">▶</span> HARVESTING D1 SHARDS... <span class="status">[3,847 FOUND]</span></div>
+          <div class="console-line" id="line-3"><span class="prefix">▶</span> DECRYPTING CAPSULE... <span class="status">[READY]</span></div>
+          <div class="console-line" id="line-4"><span class="prefix">▶</span> DEPLOYING MEME... <span class="status">[💊 DISPENSED]</span></div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 4: Card Stack — 12-18s ═══ -->
+      <section id="scene-cards" class="clip" data-start="12" data-duration="6" data-track-index="0">
+        <div class="card-stack-container" id="card-stack">
+          <!-- Background cards for depth -->
+          <div class="meme-card" id="card-3" style="top: 12px; left: 12px;">
+            <div class="card-image" style="background: linear-gradient(135deg, #1a0a2e, #0a1628);">🌀</div>
+            <div class="card-footer">
+              <span class="card-title">chaos_theory.jpg</span>
+              <div class="card-actions"><span class="card-action-btn">💾</span></div>
+            </div>
+          </div>
+          <div class="meme-card" id="card-2" style="top: 6px; left: 6px;">
+            <div class="card-image" style="background: linear-gradient(135deg, #162a0e, #0a1a28);">🧠</div>
+            <div class="card-footer">
+              <span class="card-title">big_brain_time.png</span>
+              <div class="card-actions"><span class="card-action-btn">💾</span></div>
+            </div>
+          </div>
+          <!-- Top card (the one that gets swiped) -->
+          <div class="meme-card" id="card-1" style="top: 0; left: 0; transform: scale(1);">
+            <div class="card-image" style="background: linear-gradient(135deg, #1a1a2e, #16213e);">😂</div>
+            <div class="card-footer">
+              <span class="card-title">when_the_code_works.jpg</span>
+              <div class="card-actions">
+                <span class="card-action-btn">💾</span>
+                <span class="card-action-btn">↗</span>
+              </div>
+            </div>
+            <div class="swipe-label keep" id="keep-label">KEEP</div>
+          </div>
+        </div>
+        <div class="cta-bar" id="cta-bar">
+          <div class="cta-btn like" id="cta-like">👍 LIKE</div>
+          <div class="cta-btn vault" id="cta-vault">💎 VAULT</div>
+          <div class="cta-btn pin" id="cta-pin">📌 PIN</div>
+          <div class="cta-btn share" id="cta-share">↗ SHARE</div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 5: Feature Cards — 18-23s ═══ -->
+      <section id="scene-features" class="clip" data-start="18" data-duration="5" data-track-index="0">
+        <div class="feature-card purple" id="fc-1">
+          <div class="fc-icon">💊</div>
+          <div class="fc-content">
+            <div class="fc-title">5,000+ CURATED MEMES</div>
+            <div class="fc-desc">Hand-screened. Zero slop.</div>
+          </div>
+        </div>
+        <div class="feature-card gold" id="fc-2">
+          <div class="fc-icon">🔒</div>
+          <div class="fc-content">
+            <div class="fc-title">ZERO TRACKING</div>
+            <div class="fc-desc">No accounts. No algorithms.</div>
+          </div>
+        </div>
+        <div class="feature-card pink" id="fc-3">
+          <div class="fc-icon">⚡</div>
+          <div class="fc-content">
+            <div class="fc-title">INSTANT SHARE</div>
+            <div class="fc-desc">6 social apps. One tap.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 6: Share Sheet — 23-28s ═══ -->
+      <section id="scene-share" class="clip" data-start="23" data-duration="5" data-track-index="0">
+        <div class="share-sheet-container">
+          <div class="share-phone" id="share-phone">
+            <div class="share-backdrop" id="share-backdrop"></div>
+            <div class="share-bottom-sheet" id="share-bottom-sheet">
+              <div class="share-handle"></div>
+              <div class="share-preview" id="share-preview">
+                <div class="share-thumb">😂</div>
+                <div class="share-meta">
+                  <span class="payload-tag">PAYLOAD ATTACHED ✓</span>
+                  <span class="file-info">1 Image + Invite Link · HD</span>
+                </div>
+              </div>
+              <div class="dispatch-label" id="dispatch-label">QUICK DISPATCH</div>
+              <div class="social-grid" id="social-grid">
+                <div class="social-btn" id="social-wa" style="position: relative;">
+                  <div class="social-icon whatsapp">W</div>
+                  <span class="social-name">WhatsApp</span>
+                  <div class="wa-highlight" id="wa-highlight" style="opacity: 0;"></div>
+                </div>
+                <div class="social-btn" id="social-ig">
+                  <div class="social-icon instagram">I</div>
+                  <span class="social-name">Instagram</span>
+                </div>
+                <div class="social-btn" id="social-fb">
+                  <div class="social-icon facebook">f</div>
+                  <span class="social-name">Facebook</span>
+                </div>
+                <div class="social-btn" id="social-x">
+                  <div class="social-icon twitter">𝕏</div>
+                  <span class="social-name">X</span>
+                </div>
+                <div class="social-btn" id="social-tg">
+                  <div class="social-icon telegram">T</div>
+                  <span class="social-name">Telegram</span>
+                </div>
+                <div class="social-btn" id="social-dc">
+                  <div class="social-icon discord">D</div>
+                  <span class="social-name">Discord</span>
+                </div>
+              </div>
+              <div class="more-options-btn" id="more-options">MORE OPTIONS ···</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 7: Outro — 28-30s ═══ -->
+      <section id="scene-outro" class="clip" data-start="28" data-duration="2" data-track-index="0">
+        <div id="outro-tagline">ONE TAP. ONE MEME.<br/>ZERO FLUFF.</div>
+        <div id="outro-brand">MEME CAPSULE 💊</div>
+        <div id="outro-play">Available on Google Play</div>
+      </section>
+
+      <!-- ═══ Audio ═══ -->
+      <audio id="bg-music" data-start="0" data-duration="30" data-track-index="10" data-volume="0.35" src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3"></audio>
+
+      <!-- SFX -->
+      <audio id="sfx-hook-slam" data-start="0.2" data-duration="1" data-track-index="11" data-volume="0.7" src="assets/sfx/impact/impactSoft_medium_001.ogg"></audio>
+      <audio id="sfx-hitme-tap" data-start="5.0" data-duration="0.5" data-track-index="12" data-volume="0.65" src="assets/sfx/interface/click_003.ogg"></audio>
+      <audio id="sfx-card-swipe-1" data-start="14.5" data-duration="1" data-track-index="13" data-volume="0.6" src="assets/sfx/casino/card-slide-1.ogg"></audio>
+      <audio id="sfx-card-swipe-2" data-start="16.2" data-duration="1" data-track-index="14" data-volume="0.55" src="assets/sfx/casino/card-slide-3.ogg"></audio>
+      <audio id="sfx-fc-1" data-start="18.5" data-duration="0.5" data-track-index="15" data-volume="0.6" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio id="sfx-fc-2" data-start="20.0" data-duration="0.5" data-track-index="16" data-volume="0.6" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio id="sfx-fc-3" data-start="21.5" data-duration="0.5" data-track-index="17" data-volume="0.6" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio id="sfx-share-fan" data-start="24.5" data-duration="1" data-track-index="18" data-volume="0.55" src="assets/sfx/casino/card-fan-1.ogg"></audio>
+      <audio id="sfx-wa-tap" data-start="26.5" data-duration="0.5" data-track-index="19" data-volume="0.6" src="assets/sfx/interface/click_001.ogg"></audio>
+      <audio id="sfx-outro-bell" data-start="28.1" data-duration="1.5" data-track-index="20" data-volume="0.75" src="assets/sfx/impact/impactBell_heavy_000.ogg"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      /* ═══ Scene 1: Hook — 0-3s ═══ */
+      // "ALGORITHMS WERE A MISTAKE." slams in from below
+      tl.fromTo("#hook-text",
+        { y: 60, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5, ease: "power4.out" },
+        0.15
+      );
+      // Brand text fades in after hold
+      tl.fromTo("#hook-brand",
+        { y: 30, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+        1.8
+      );
+      // Fade out at end of scene
+      tl.to("#hook-text", { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, 2.6);
+      tl.to("#hook-brand", { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, 2.6);
+
+      /* ═══ Scene 2: HIT ME Button — 3-8s ═══ */
+      // Phone frame scales in
+      tl.fromTo("#phone-frame",
+        { scale: 0.85, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.4)" },
+        3.2
+      );
+      // HIT ME button pulses (glow animation via scale)
+      tl.fromTo("#hit-me-btn",
+        { scale: 0.95 },
+        { scale: 1.03, duration: 0.5, ease: "sine.inOut", yoyo: true, repeat: 1 },
+        3.8
+      );
+      // Simulate tap — tap indicator appears
+      tl.fromTo("#tap-indicator",
+        { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 0.7, duration: 0.15, ease: "power2.out" },
+        5.2  // beat-locked: 5.03s (offset to avoid overlap with pulse)
+      );
+      // Button depresses
+      tl.to("#hit-me-btn", { scale: 0.92, duration: 0.1, ease: "power2.in", overwrite: "auto" }, 5.2);
+      tl.to("#hit-me-btn", { scale: 1.0, duration: 0.2, ease: "back.out(2)" }, 5.35);
+      // Tap indicator fades
+      tl.to("#tap-indicator", { scale: 1.5, opacity: 0, duration: 0.4 }, 5.2);
+      // Secondary buttons pop in
+      tl.fromTo("#bonus-btn", { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 4.0);
+      tl.fromTo("#triple-btn", { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 4.15);
+      // Streak badge
+      tl.fromTo("#streak-badge", { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(2)" }, 3.6);
+
+      /* ═══ Scene 3: Hacker Console — 8-12s ═══ */
+      // Console window slides in
+      tl.fromTo("#console-window",
+        { y: 40, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" },
+        8.1
+      );
+      // Lines appear one by one
+      tl.fromTo("#line-1", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 }, 8.5);
+      tl.fromTo("#line-2", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 }, 9.1);
+      tl.fromTo("#line-3", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 }, 9.7);
+      tl.fromTo("#line-4", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 }, 10.3);
+      // Progress bar fills
+      tl.fromTo("#progress-fill",
+        { width: "0%" },
+        { width: "100%", duration: 1.5, ease: "power2.inOut" },
+        9.5
+      );
+
+      /* ═══ Scene 4: Card Stack — 12-18s ═══ */
+      // Set initial scale on background cards (no CSS transform — using GSAP set)
+      tl.set("#card-3", { scale: 0.92 }, 12.0);
+      tl.set("#card-2", { scale: 0.96 }, 12.0);
+      // Card stack enters
+      tl.fromTo("#card-stack",
+        { scale: 0.9, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" },
+        12.2
+      );
+      // CTA bar enters
+      tl.fromTo("#cta-bar",
+        { y: 20, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" },
+        12.6
+      );
+      // KEEP label appears on card-1
+      tl.fromTo("#keep-label",
+        { opacity: 0, scale: 0.8 },
+        { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.5)" },
+        13.8
+      );
+      // Simulate swipe right — card flies off to right with rotation
+      tl.to("#card-1", {
+        x: 600, rotation: 25, opacity: 0,
+        duration: 0.5, ease: "power2.in"
+      }, 14.5); // beat-locked: roughly near a beat point
+      // Card-2 moves up to become the new top card
+      tl.to("#card-2", {
+        y: -6, x: -6, scale: 1,
+        duration: 0.3, ease: "power3.out"
+      }, 14.8);
+      tl.to("#card-3", {
+        y: -6, x: -6, scale: 0.96,
+        duration: 0.3, ease: "power3.out"
+      }, 14.8);
+
+      /* ═══ Scene 5: Feature Cards — 18-23s ═══ */
+      // Cards arrive one by one, staggered // beat-grid: fc-1 at 18.52s, fc-2 at 20.02s, fc-3 at 21.52s
+      tl.fromTo("#fc-1",
+        { x: -60, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+        18.5
+      );
+      tl.fromTo("#fc-2",
+        { x: -60, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+        20.0  // beat-locked: 20.02s
+      );
+      tl.fromTo("#fc-3",
+        { x: -60, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+        21.5
+      );
+
+      /* ═══ Scene 6: Share Sheet — 23-28s ═══ */
+      // Phone appears
+      tl.fromTo("#share-phone",
+        { y: 30, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+        23.2
+      );
+      // Bottom sheet slides up
+      tl.fromTo("#share-bottom-sheet",
+        { y: 200 },
+        { y: 0, duration: 0.5, ease: "power3.out" },
+        23.5
+      );
+      // Share preview
+      tl.fromTo("#share-preview",
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.3 },
+        23.9
+      );
+      // Dispatch label
+      tl.fromTo("#dispatch-label",
+        { opacity: 0 },
+        { opacity: 1, duration: 0.2 },
+        24.2
+      );
+      // Social buttons fan in one by one
+      tl.fromTo("#social-wa", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 24.5);
+      tl.fromTo("#social-ig", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 24.65);
+      tl.fromTo("#social-fb", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 24.8);
+      tl.fromTo("#social-x", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 24.95);
+      tl.fromTo("#social-tg", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 25.1);
+      tl.fromTo("#social-dc", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "back.out(1.5)" }, 25.25);
+      // More options
+      tl.fromTo("#more-options", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, 25.5);
+      // WhatsApp highlight (simulated tap)
+      tl.to("#wa-highlight", { opacity: 1, duration: 0.15 }, 26.5);
+      tl.to("#social-wa", { scale: 0.95, duration: 0.1, ease: "power2.in" }, 26.5);
+      tl.to("#social-wa", { scale: 1, duration: 0.2, ease: "back.out(2)" }, 26.65);
+      tl.to("#wa-highlight", { opacity: 0, duration: 0.3 }, 27.0);
+
+      /* ═══ Scene 7: Outro — 28-30s ═══ */
+      // Tagline slams in
+      tl.fromTo("#outro-tagline",
+        { scale: 1.2, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.4, ease: "power4.out" },
+        28.1
+      );
+      // Brand appears
+      tl.fromTo("#outro-brand",
+        { y: 20, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" },
+        28.6
+      );
+      // Play badge
+      tl.fromTo("#outro-play",
+        { opacity: 0 },
+        { opacity: 1, duration: 0.3, ease: "power2.out" },
+        28.9
+      );
+
+      // Register the timeline
+      window.__timelines["meme-capsule-brag"] = tl;
+    </script>
+  </body>
+</html>

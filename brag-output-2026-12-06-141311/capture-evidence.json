@@ -1,0 +1,19 @@
+{
+  "viewport": "430x900@2x",
+  "log": [
+    "captured home",
+    "vault dbg: {\"scrollY\":0,\"h\":900,\"els\":[[\".dev/C4E4ujMM4A0.jpg\",35,944,44,44,\"visible\"],[\".dev/C4E4ujMM4A0.jpg\",37,227,113,113,\"visible\"],[\".dev/C3qBWhbrJGu.jpg\",158,227,113,113,\"visible\"],[\".dev/C5ybmOgR6dS.jpg\",280,227,113,113,\"visible\"]]}",
+    "captured vault",
+    "vault buttons: [\"\",\"✕\",\"WhatsApp\",\"Instagram\",\"Facebook\",\"X\",\"Telegram\",\"Discord\",\"📡 QUICKSHARE\",\"MORE OPTIONS\",\"📋COPY TO CLIPBOARD\",\"2\",\"3\",\"4\",\"SELECT\",\"ALL (3)\",\"❤️ LIKED (0)\",\"REDDIT (0)\",\"CURATED (3)\",\"\",\"\",\"\",\"\"]",
+    "captured vault-preview",
+    "captured vault-preview-tap",
+    "vault buttons: [\"\",\"✕\",\"WhatsApp\",\"Instagram\",\"Facebook\",\"X\",\"Telegram\",\"Discord\",\"📡 QUICKSHARE\",\"MORE OPTIONS\",\"📋COPY TO CLIPBOARD\",\"\",\"STORE\",\"HIT ME\",\"\",\"\",\"\",\"\"]",
+    "captured drop",
+    "cta: [\"LIKE\",\"SAVED\",\"PIN\",\"MORE\"]",
+    "captured reactions",
+    "captured share",
+    "FAIL boards: locator.click: Timeout 4000ms exceeded.",
+    "FAIL store: locator.click: Timeout 4000ms exceeded.",
+    "buttons: [\"\",\"✕\",\"WhatsApp\",\"Instagram\",\"Facebook\",\"X\",\"Telegram\",\"Discord\",\"📡 QUICKSHARE\",\"MORE OPTIONS\",\"📋COPY TO CLIPBOARD\",\"LIKED\",\"SAVED\",\"PIN\",\"MORE\",\"\",\"\",\"\",\"\"]"
+  ]
+}

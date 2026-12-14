@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MEME CAPSULE</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts: Oswald (Condensed Bold) & JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800;900&amp;family=Oswald:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind Configuration -->
+<script data-purpose="tailwind-config">
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            impact: ['Oswald', 'Impact', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            'arcade-yellow': '#f4c300',
+            'neon-pink': '#FF2A85',
+            'neon-purple': '#9b30ff',
+            'neon-cyan': '#00E5FF',
+            'reddit-orange': '#FF4500',
+            'dark-bg': '#18181b',
+          },
+          boxShadow: {
+            'brutal-sm': '2px 2px 0px #000000',
+            'brutal-md': '3px 3px 0px #000000',
+            'brutal-lg': '4px 4px 0px #000000',
+            'brutal-yellow': '6px 6px 0px #f4c300',
+          }
+        }
+      }
+    }
+  </script>
+<!-- Neo-Brutalist Global & Custom Styles -->
+<style data-purpose="neo-brutalist-overrides">
+    /* Strict zero-radius enforcement for Neo-Brutalist arcade aesthetic */
+    * {
+      border-radius: 0px !important;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    
+    /* Device frame simulation */
+    body {
+      background-color: #050505;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
+
+    .device-viewport {
+      width: 390px;
+      height: 844px;
+      position: relative;
+      overflow: hidden;
+      background-color: #121116;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
+    }
+    
+    /* Custom horizontal scroll bar hide for thumbnail strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="font-mono text-white antialiased selection:bg-arcade-yellow selection:text-black">
+<!-- BEGIN: Mobile Device Viewport -->
+<div class="device-viewport flex flex-col justify-between" data-purpose="mobile-canvas">
+<!-- BEGIN: Background Layer (Meme Vault Pushed Back) -->
+<!-- Top 12% background screen with semi-transparent scrim -->
+<div class="relative w-full h-[120px] bg-[#131313] overflow-hidden" data-purpose="background-vault-layer">
+<!-- Android Status Bar Behind Scrim -->
+<div class="w-full h-7 px-5 pt-1.5 flex justify-between items-center text-xs font-mono font-bold text-gray-400">
+<span>9:41</span>
+<div class="flex items-center space-x-1.5 text-[11px]">
+<span>LTE</span>
+<svg class="w-3.5 h-3.5 inline fill-current" viewbox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L12 22l7.03-4.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9zm0 4c2.76 0 5 2.24 5 5 0 1.25-.46 2.4-1.22 3.3L12 17.65 8.22 15.3C7.46 14.4 7 13.25 7 12c0-2.76 2.24-5 5-5z"></path></svg>
+<div class="w-5 h-2.5 border border-gray-400 p-0.5 flex items-center">
+<div class="w-full h-full bg-gray-400"></div>
+</div>
+</div>
+</div>
+<!-- Meme Vault Header Behind Scrim -->
+<div class="px-3 py-1 flex items-center justify-between">
+<button aria-label="Settings" class="w-8 h-8 bg-[#1f1d24] border-2 border-black flex items-center justify-center text-neon-purple shadow-brutal-sm">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"></path></svg>
+</button>
+<span class="font-impact text-lg tracking-wider text-white">MEME CAPSULE</span>
+<button class="px-2.5 py-1 bg-arcade-yellow text-black font-impact text-sm tracking-wide border-2 border-black shadow-brutal-sm">STORE</button>
+</div>
+<!-- Thin Yellow Accent Line Behind Scrim -->
+<div class="h-[2px] w-full bg-arcade-yellow"></div>
+<!-- Peeking Vault Content Behind Scrim -->
+<div class="px-3 pt-2 flex items-center justify-between border-t border-neon-pink/40 mt-1">
+<div class="flex items-center space-x-2">
+<div class="w-4 h-3 bg-neon-pink"></div>
+<span class="font-impact text-xs tracking-wider text-neon-pink">MEME VAULT</span>
+<span class="text-[10px] bg-black px-1 border border-neon-pink text-neon-pink">13/100</span>
+</div>
+<div class="flex space-x-1 text-[10px]">
+<span class="px-1 bg-zinc-800 border border-zinc-700">2 | 3 | 4</span>
+<span class="px-1.5 bg-zinc-800 border border-zinc-700">SELECT</span>
+</div>
+</div>
+<!-- Scrim Overlay Pushing Content Back -->
+<div class="absolute inset-0 bg-black/70 backdrop-blur-[4px] pointer-events-none" data-purpose="dim-scrim"></div>
+</div>
+<!-- END: Background Layer -->
+<!-- BEGIN: Slide-up Bottom Sheet -->
+<main class="w-full h-[744px] bg-dark-bg flex flex-col justify-between relative border-t-[3px] border-arcade-yellow shadow-[0_-2px_0_#000000]" data-purpose="meme-bottom-sheet">
+<!-- Drag Handle -->
+<div class="w-full flex justify-center pt-[10px] pb-1" data-purpose="sheet-handle">
+<div class="w-[56px] h-[6px] bg-arcade-yellow border-[1.5px] border-black shadow-[1px_1px_0px_#000000]"></div>
+</div>
+<!-- SECTION A: Sheet Top Header Row -->
+<section class="px-4 py-2 border-b border-[#2a2832] flex items-center justify-between" data-purpose="sheet-header">
+<!-- Position Counter Box -->
+<div class="bg-[#1c1c1e] px-3 py-1.5 border-2 border-black shadow-brutal-md flex items-center font-mono font-extrabold text-sm" data-purpose="counter-box"><span class="text-arcade-yellow">7</span><span class="text-[#7a7a7a] mx-1">/</span><span class="text-white">13</span></div>
+<!-- Action Cluster: Reddit + Close Buttons -->
+<div class="flex items-center space-x-2" data-purpose="header-buttons">
+<!-- Reddit Info CTA -->
+<button aria-label="Report Meme" class="h-9 px-3 bg-[#DC2626] border-2 border-black shadow-brutal-md flex items-center space-x-1.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="report-cta"><svg class="w-3.5 h-3.5 text-white fill-current" viewbox="0 0 24 24"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"></path></svg><span class="font-mono font-extrabold text-xs tracking-wider text-white">REPORT</span></button>
+<!-- Close Square Button -->
+<button aria-label="Close" class="w-9 h-9 bg-neon-pink border-2 border-black shadow-brutal-md flex items-center justify-center text-white font-impact text-xl leading-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="close-button">
+            ×
+          </button>
+</div>
+</section>
+<!-- END: Section A -->
+<!-- SECTION B: Main Meme Preview Stage -->
+<section class="flex-1 w-full flex items-center justify-center px-4 py-2" data-purpose="main-stage">
+<!-- Frame with Electric Purple Border & Hard Offset Yellow Shadow -->
+<div class="relative max-w-[350px] w-full border-[3px] border-neon-purple shadow-brutal-yellow bg-black flex items-center justify-center p-0.5" data-purpose="meme-frame"><img alt="A hilarious high quality internet reaction meme photo in 3:4 portrait vertical aspect ratio. An expressive fluffy shiba inu dog wearing black nerd glasses sitting at an office desk looking stunned with coffee mug and papers, with classic bold white impact meme font text with black outline at the top and bottom saying 'IT RAN ON LOCAL' and 'THEN IT BROKE IN PRODUCTION'" class="w-full h-auto max-h-[380px] object-contain block select-none pointer-events-none" loading="eager" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAP8zwt97OYwULwmLhP2sLrRAQu23c_Oaj1xU-u44FY9sklDeMDh_DHbU9voQ-TJ632QoR7UXa3QO7hGC3DS9EfG3sw12gLmNVAxLt6rToUM3hxMZ8ihYesrluVkkCNm-FHLKuxHQOiLSsRAd7kKSbo1puZD6qvrbuZQ38I3DuMel6QvZ0hH2_GAlwFg4bY8lWgRAJvnOb06AFmyE5ZwjWKtkVu0iQdm3MwAeplMpmX"/></div>
+</section>
+<!-- END: Section B -->
+<!-- SECTION C: 4-Button Neo-Brutalist CTA Row -->
+<section class="px-4 py-3" data-purpose="interaction-actions">
+<div class="w-full grid grid-cols-4 gap-2.5">
+<!-- 1. LIKED Button -->
+<button class="h-[54px] bg-neon-pink border-[3px] border-black shadow-brutal-lg flex flex-col items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="action-liked">
+<span class="text-black text-xl leading-none font-bold">♥</span>
+<span class="font-mono font-extrabold text-[10px] tracking-wider text-black mt-0.5">LIKED</span>
+</button>
+<!-- 2. REMOVE Button -->
+<button class="h-[54px] bg-[#A855F7] border-[3px] border-black shadow-brutal-lg flex flex-col items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="action-remove">
+<!-- Bookmark with X SVG Icon -->
+<svg class="w-5 h-5 text-black fill-current" viewbox="0 0 24 24">
+<path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm-3.59 8.59L12 10.17l-1.41 1.42-1.42-1.41L10.59 8.75 9.17 7.34l1.42-1.42L12 7.34l1.41-1.42 1.42 1.42-1.42 1.41 1.41 1.42-1.41 1.42z"></path>
+</svg>
+<span class="font-mono font-extrabold text-[10px] tracking-wider text-black mt-0.5">REMOVE</span>
+</button>
+<!-- 3. PIN Button -->
+<button class="h-[54px] bg-[#1e1a12] border-[3px] border-[#FACC15] shadow-brutal-lg flex flex-col items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="action-pin">
+<!-- Outlined Map-Pin SVG -->
+<svg class="w-5 h-5 text-arcade-yellow" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<path d="M12 21s-6-5.686-6-10A6 6 0 0 1 18 11c0 4.314-6 10-6 10z" stroke-linecap="square" stroke-linejoin="miter"></path>
+<path d="M12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" stroke-linecap="square"></path>
+</svg>
+<span class="font-mono font-extrabold text-[10px] tracking-wider text-arcade-yellow mt-0.5">PIN</span>
+</button>
+<!-- 4. MORE Button -->
+<div class="relative flex flex-col items-center"><div class="absolute bottom-[calc(100%+10px)] right-0 w-[176px] border-4 border-black shadow-brutal-lg z-50 flex flex-col select-none" data-purpose="more-popover-menu"><button class="w-full h-10 bg-[#A855F7] px-3 flex items-center gap-2.5 active:opacity-90 transition-none"><svg class="w-4 h-4 text-black fill-current flex-shrink-0" viewbox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"></path></svg><span class="font-mono font-bold text-[13px] tracking-wider text-black">SHARE</span></button><div class="h-[4px] w-full bg-black"></div><button class="w-full h-10 bg-[#FACC15] px-3 flex items-center gap-2.5 active:opacity-90 transition-none"><svg class="w-4 h-4 text-black fill-current flex-shrink-0" viewbox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"></path></svg><span class="font-mono font-bold text-[13px] tracking-wider text-black">DOWNLOAD</span></button><div class="h-[4px] w-full bg-black"></div><button class="w-full h-10 bg-[#FF2A85] px-3 flex items-center gap-2.5 active:opacity-90 transition-none"><svg class="w-4 h-4 text-black fill-current flex-shrink-0" viewbox="0 0 24 24"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"></path></svg><span class="font-mono font-bold text-[13px] tracking-wider text-black">REPORT</span></button></div><button class="w-full h-[54px] bg-neon-cyan border-[3px] border-black shadow-brutal-lg flex flex-col items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-none" data-purpose="action-more"><span class="text-black font-extrabold text-lg leading-none">⋮</span><span class="font-mono font-extrabold text-[10px] tracking-wider text-black mt-0.5">MORE</span></button></div>
+</div>
+</section>
+<!-- END: Section C -->
+<!-- SECTION D: Bottom Horizontal Thumbnail Filmstrip -->
+<section class="border-t border-[#2b2933] bg-[#121116] pt-[10px] pb-5 px-3 flex flex-col items-center" data-purpose="thumbnail-filmstrip-tray">
+<!-- Filmstrip Scrolling Track -->
+<div class="w-full flex items-center justify-between space-x-1.5 overflow-x-hidden no-scrollbar" data-purpose="filmstrip-scroll"><div class="w-12 h-12 flex-shrink-0 bg-[#221f2b] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#3d2745] flex items-center justify-center text-[9px] font-impact text-pink-400">DOGE</div></div><div class="w-12 h-12 flex-shrink-0 bg-[#1a232b] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#1e3440] flex items-center justify-center text-[9px] font-impact text-cyan-400">GIT PUSH</div></div><div class="w-12 h-12 flex-shrink-0 bg-[#25281b] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#2c3d18] flex items-center justify-center text-[9px] font-impact text-yellow-500">BUG#404</div></div><div class="w-12 h-12 flex-shrink-0 bg-[#1f1d24] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#221f2b] flex items-center justify-center text-[9px] font-impact text-neon-purple">FIRST TRY</div></div><div class="w-12 h-12 flex-shrink-0 bg-[#2f1c24] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#421b2f] flex items-center justify-center text-[9px] font-impact text-red-400">CSS FIX</div></div><div class="w-12 h-12 flex-shrink-0 bg-[#1a2a22] opacity-55 border-[1.5px] border-[#302d38] overflow-hidden flex items-center justify-center"><div class="w-full h-full bg-[#183928] flex items-center justify-center text-[9px] font-impact text-green-400">STACK</div></div><div class="flex flex-col items-center flex-shrink-0" data-purpose="active-thumbnail-wrapper"><div class="w-[54px] h-[54px] border-[3px] border-arcade-yellow outline outline-2 outline-black bg-black overflow-hidden shadow-brutal-sm"><img alt="Selected thumbnail" class="w-full h-full object-cover block" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAP8zwt97OYwULwmLhP2sLrRAQu23c_Oaj1xU-u44FY9sklDeMDh_DHbU9voQ-TJ632QoR7UXa3QO7hGC3DS9EfG3sw12gLmNVAxLt6rToUM3hxMZ8ihYesrluVkkCNm-FHLKuxHQOiLSsRAd7kKSbo1puZD6qvrbuZQ38I3DuMel6QvZ0hH2_GAlwFg4bY8lWgRAJvnOb06AFmyE5ZwjWKtkVu0iQdm3MwAeplMpmX"/></div><div class="w-5 h-[3px] bg-arcade-yellow mt-1.5"></div></div></div>
+<!-- Android Home Gesture Bar -->
+<div class="mt-3.5 w-[72px] h-1 bg-white/70" data-purpose="android-gesture-bar"></div>
+</section>
+<!-- END: Section D -->
+</main>
+<!-- END: Slide-up Bottom Sheet -->
+</div>
+<!-- END: Mobile Device Viewport -->
+</body></html>

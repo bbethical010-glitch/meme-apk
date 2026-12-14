@@ -64,7 +64,7 @@ class ErrorBoundary extends (Component as any) {
           alignItems: 'center',
           justifyContent: 'center',
           padding: '24px',
-          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontFamily: "'Anton', sans-serif",
           boxSizing: 'border-box'
         }}>
           <div style={{

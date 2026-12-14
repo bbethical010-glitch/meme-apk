@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { X, ExternalLink, MessageSquare, ThumbsUp, Sparkles, Radio } from 'lucide-react';
 import type { Meme } from './types';
+import { RedditIcon } from './components/RedditIcon';
 
 interface RedditInfoModalProps {
   isOpen: boolean;
@@ -45,8 +46,8 @@ export const RedditInfoModal: React.FC<RedditInfoModalProps> = ({
         {/* Header */}
         <div className="bg-surface-container-low border-b-[3px] border-outline px-4 py-3 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
-            <span className="bg-[#ff4500] text-white px-2 py-0.5 text-[11px] font-bold tracking-wider uppercase border border-white/30 shadow-[1px_1px_0px_#000]">
-              REDDIT
+            <span className="bg-[#ff4500] text-white px-1.5 py-1 text-[11px] font-bold tracking-wider uppercase border border-white/30 shadow-[1px_1px_0px_#000] flex items-center justify-center">
+              <RedditIcon size={14} fill="#ffffff" />
             </span>
             <span className="font-label-xl text-[14px] uppercase tracking-wider font-bold text-on-surface truncate">
               DROP INTEL

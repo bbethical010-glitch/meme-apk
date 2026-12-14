@@ -11,8 +11,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
@@ -21,6 +29,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.FileProvider;
 import androidx.core.view.WindowInsetsControllerCompat;
 
@@ -28,6 +37,7 @@ import com.getcapacitor.BridgeActivity;
 import com.meme.capsule.analytics.AnalyticsManager;
 import com.meme.capsule.analytics.MemeCapsuleAnalyticsBridge;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -60,6 +70,16 @@ public class MainActivity extends BridgeActivity {
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.setStatusBarColor(darkBg);
             window.setNavigationBarColor(darkBg);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            window.setAttributes(attrs);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
         }
 
         View decorView = window.getDecorView();
@@ -105,6 +125,29 @@ public class MainActivity extends BridgeActivity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (bridge != null && bridge.getWebView() != null) {
+                    bridge.getWebView().evaluateJavascript(
+                            "(function(){ try { return window.__memeCapsuleHandleBack ? Boolean(window.__memeCapsuleHandleBack()) : false; } catch (e) { return false; } })();",
+                            result -> {
+                                boolean handled = "true".equals(result);
+                                if (!handled && !isFinishing() && !isDestroyed()) {
+                                    setEnabled(false);
+                                    getOnBackPressedDispatcher().onBackPressed();
+                                    setEnabled(true);
+                                }
+                            }
+                    );
+                } else if (!isFinishing() && !isDestroyed()) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
     }
 
     @Override
@@ -184,16 +227,20 @@ public class MainActivity extends BridgeActivity {
             }
 
             runInBackground(() -> {
-                HttpURLConnection connection = null;
+                ImageSource imageSource = null;
                 Uri pendingUri = null;
 
                 try {
-                    connection = openImageConnection(url);
-                    String mimeType = resolveMimeType(connection, fileName);
-                    String safeName = ensureExtension(fileName, mimeType);
+                    imageSource = openImageSource(url, fileName);
+                    String mimeType = imageSource.mimeType;
+                    String safeName = imageSource.safeName;
+                    InputStream sourceStream = imageSource.inputStream;
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        if (activity == null) return;
+                        if (activity == null) {
+                            sourceStream.close();
+                            return;
+                        }
                         ContentResolver resolver = activity.getContentResolver();
                         ContentValues values = new ContentValues();
                         values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
@@ -203,10 +250,11 @@ public class MainActivity extends BridgeActivity {
 
                         pendingUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                         if (pendingUri == null) {
+                            sourceStream.close();
                             throw new IllegalStateException("Could not create gallery entry in MediaStore");
                         }
 
-                        try (InputStream input = connection.getInputStream();
+                        try (InputStream input = sourceStream;
                              OutputStream output = resolver.openOutputStream(pendingUri)) {
                             if (output == null) {
                                 throw new IllegalStateException("Could not open output stream for gallery item");
@@ -222,17 +270,21 @@ public class MainActivity extends BridgeActivity {
                             Log.w(TAG, "Non-fatal: failed to clear IS_PENDING on saved item", updateErr);
                         }
                     } else {
-                        if (activity == null) return;
+                        if (activity == null) {
+                            sourceStream.close();
+                            return;
+                        }
                         File picturesDir = new File(
                                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                                 "Meme Capsule"
                         );
                         if (!picturesDir.exists() && !picturesDir.mkdirs()) {
+                            sourceStream.close();
                             throw new IllegalStateException("Could not create Pictures/Meme Capsule directory");
                         }
 
                         File imageFile = uniqueFile(picturesDir, safeName);
-                        try (InputStream input = connection.getInputStream();
+                        try (InputStream input = sourceStream;
                              FileOutputStream output = new FileOutputStream(imageFile)) {
                             copy(input, output);
                         }
@@ -256,10 +308,8 @@ public class MainActivity extends BridgeActivity {
                     }
                     showToast("Download failed");
                 } finally {
-                    if (connection != null) {
-                        try {
-                            connection.disconnect();
-                        } catch (Throwable ignored) {}
+                    if (imageSource != null) {
+                        imageSource.close();
                     }
                 }
             });
@@ -297,22 +347,45 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void shareImage(String url, String fileName, String title) {
-            shareImageToApp(url, fileName, buildShareMessage(title), "");
+            shareImageInternal(url, fileName, buildShareMessage(title), "", false);
         }
 
         @JavascriptInterface
         public void shareImageToApp(String url, String fileName, String shareText, String targetPackage) {
+            shareImageInternal(url, fileName, shareText, targetPackage, false);
+        }
+
+        @JavascriptInterface
+        public void shareBrandedImageToApp(String url, String fileName, String shareText, String targetPackage) {
+            shareImageInternal(url, fileName, shareText, targetPackage, true);
+        }
+
+        private void shareImageInternal(String url, String fileName, String shareText, String targetPackage, boolean alreadyBranded) {
             sLastShareIntentTimestamp = System.currentTimeMillis();
             final String finalShareMessage = buildShareMessage(shareText);
             showToast("Preparing meme drop...");
             runInBackground(() -> {
-                HttpURLConnection connection = null;
+                ImageSource imageSource = null;
 
                 try {
                     if (activity == null) return;
-                    connection = openImageConnection(url);
-                    String mimeType = resolveMimeType(connection, fileName);
-                    String safeName = ensureExtension(fileName, mimeType);
+                    imageSource = openImageSource(url, fileName);
+                    String mimeType = imageSource.mimeType;
+                    String safeName = imageSource.safeName;
+
+                    byte[] payloadBytes;
+                    try (InputStream sourceStream = imageSource.inputStream) {
+                        payloadBytes = readAllBytes(sourceStream);
+                    }
+
+                    if (!alreadyBranded) {
+                        byte[] framedJpeg = applyBrandFrameToBytes(payloadBytes, activity);
+                        if (framedJpeg != null) {
+                            payloadBytes = framedJpeg;
+                            mimeType = "image/jpeg";
+                            safeName = ensureExtension(fileName, mimeType);
+                        }
+                    }
 
                     File shareDir = new File(activity.getCacheDir(), "shared_images");
                     if (!shareDir.exists() && !shareDir.mkdirs()) {
@@ -320,9 +393,9 @@ public class MainActivity extends BridgeActivity {
                     }
 
                     File imageFile = uniqueFile(shareDir, safeName);
-                    try (InputStream input = connection.getInputStream();
-                         FileOutputStream output = new FileOutputStream(imageFile)) {
-                        copy(input, output);
+                    try (FileOutputStream output = new FileOutputStream(imageFile)) {
+                        output.write(payloadBytes);
+                        output.flush();
                     }
 
                     Uri contentUri = FileProvider.getUriForFile(
@@ -371,13 +444,71 @@ public class MainActivity extends BridgeActivity {
                     Log.e(TAG, "Image share failed", e);
                     showToast("Image share failed");
                 } finally {
-                    if (connection != null) {
-                        try {
-                            connection.disconnect();
-                        } catch (Throwable ignored) {}
+                    if (imageSource != null) {
+                        imageSource.close();
                     }
                 }
             });
+        }
+
+        private static final class ImageSource {
+            final HttpURLConnection connection;
+            final InputStream inputStream;
+            final String mimeType;
+            final String safeName;
+
+            ImageSource(HttpURLConnection connection, InputStream inputStream, String mimeType, String safeName) {
+                this.connection = connection;
+                this.inputStream = inputStream;
+                this.mimeType = mimeType;
+                this.safeName = safeName;
+            }
+
+            void close() {
+                if (inputStream != null) {
+                    try {
+                        inputStream.close();
+                    } catch (Throwable ignored) {}
+                }
+                if (connection != null) {
+                    try {
+                        connection.disconnect();
+                    } catch (Throwable ignored) {}
+                }
+            }
+        }
+
+        private static ImageSource openImageSource(String url, String fileName) throws Exception {
+            byte[] dataUriBytes = decodeBase64DataUri(url);
+            if (dataUriBytes != null) {
+                String mimeType = extractDataUriMime(url);
+                String safeName = ensureExtension(fileName, mimeType);
+                return new ImageSource(null, new java.io.ByteArrayInputStream(dataUriBytes), mimeType, safeName);
+            }
+            HttpURLConnection connection = openImageConnection(url);
+            String mimeType = resolveMimeType(connection, fileName);
+            String safeName = ensureExtension(fileName, mimeType);
+            return new ImageSource(connection, connection.getInputStream(), mimeType, safeName);
+        }
+
+        private static byte[] decodeBase64DataUri(String urlString) {
+            if (urlString == null || !urlString.startsWith("data:")) return null;
+            int commaIdx = urlString.indexOf(',');
+            if (commaIdx <= 0 || !urlString.substring(0, commaIdx).contains(";base64")) return null;
+            String base64Payload = urlString.substring(commaIdx + 1);
+            return Base64.decode(base64Payload, Base64.DEFAULT);
+        }
+
+        private static String extractDataUriMime(String urlString) {
+            if (urlString == null || !urlString.startsWith("data:")) return "image/jpeg";
+            int semiIdx = urlString.indexOf(';');
+            int commaIdx = urlString.indexOf(',');
+            int endIdx = (semiIdx > 5 && (commaIdx < 0 || semiIdx < commaIdx)) ? semiIdx : commaIdx;
+            if (endIdx > 5) {
+                String mime = urlString.substring(5, endIdx).trim().toLowerCase(Locale.US);
+                if (mime.startsWith("image/")) return mime;
+            }
+            return "image/jpeg";
         }
 
         private static HttpURLConnection openImageConnection(String urlString) throws Exception {
@@ -468,6 +599,145 @@ public class MainActivity extends BridgeActivity {
                 counter++;
             } while (candidate.exists());
             return candidate;
+        }
+
+        private static byte[] readAllBytes(InputStream input) throws Exception {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, bytesRead);
+            }
+            return buffer.toByteArray();
+        }
+
+        private static Bitmap loadLogoFromAssets(android.content.Context context) {
+            if (context == null) return null;
+            try (InputStream is = context.getAssets().open("public/assets/meme_capsule_app_icon_design.png")) {
+                return BitmapFactory.decodeStream(is);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        private static byte[] applyBrandFrameToBytes(byte[] rawBytes, android.content.Context context) {
+            Bitmap source = null;
+            Bitmap logo = null;
+            Bitmap outBitmap = null;
+            try {
+                if (rawBytes == null || rawBytes.length == 0) return null;
+                BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
+                boundsOpts.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, boundsOpts);
+                if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null;
+
+                int sampleSize = 1;
+                while ((boundsOpts.outWidth / sampleSize) > 2160 || (boundsOpts.outHeight / sampleSize) > 2160) {
+                    sampleSize *= 2;
+                }
+                BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+                decodeOpts.inSampleSize = sampleSize;
+                source = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, decodeOpts);
+                if (source == null || source.getWidth() <= 0 || source.getHeight() <= 0) return null;
+
+                int srcW = source.getWidth();
+                int srcH = source.getHeight();
+                int width = Math.max(720, Math.min(1080, srcW));
+                int headerH = Math.round(width * 0.08f);
+                int memeW = width;
+                int memeH = Math.max(120, Math.round(srcH * ((float) memeW / srcW)));
+
+                final int maxHeight = 2200;
+                if (headerH + memeH > maxHeight) {
+                    float scale = (float) maxHeight / (headerH + memeH);
+                    width = Math.max(540, Math.round(width * scale));
+                    headerH = Math.round(width * 0.08f);
+                    memeW = width;
+                    int maxMemeH = Math.max(180, maxHeight - headerH);
+                    memeH = Math.min(maxMemeH, Math.max(120, Math.round(srcH * ((float) memeW / srcW))));
+                }
+
+                int totalH = headerH + memeH;
+                outBitmap = Bitmap.createBitmap(width, totalH, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(outBitmap);
+
+                int cBg = Color.parseColor("#131313");
+                int cOnBg = Color.parseColor("#e5e2e1");
+                int cHairline = Color.argb(140, 155, 48, 255);
+                int cLogoRing = Color.argb(41, 255, 255, 255);
+
+                Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fillPaint.setStyle(Paint.Style.FILL);
+                Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                Typeface brandTypeface = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+
+                // Dark backdrop + full-bleed meme (no footer, no side rails)
+                fillPaint.setColor(cBg);
+                canvas.drawRect(0, 0, width, totalH, fillPaint);
+
+                Rect srcRect = new Rect(0, 0, srcW, srcH);
+                Rect dstRect = new Rect(0, headerH, memeW, headerH + memeH);
+                canvas.drawBitmap(source, srcRect, dstRect, bitmapPaint);
+
+                // Slim subtle top header
+                fillPaint.setColor(cBg);
+                canvas.drawRect(0, 0, width, headerH, fillPaint);
+
+                int dividerH = Math.max(2, Math.round(width * 0.0025f));
+                fillPaint.setColor(cHairline);
+                canvas.drawRect(0, headerH - dividerH, width, headerH, fillPaint);
+
+                float headerCenterY = (headerH - dividerH) / 2f;
+                Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                textPaint.setTypeface(brandTypeface);
+                textPaint.setTextSize(Math.round(headerH * 0.44f));
+                textPaint.setLetterSpacing(0.04f);
+                textPaint.setColor(cOnBg);
+
+                String headerTitle = "MEME CAPSULE";
+                float titleW = textPaint.measureText(headerTitle);
+
+                logo = loadLogoFromAssets(context);
+                float logoSize = Math.round(headerH * 0.62f);
+                float gap = Math.round(width * 0.015f);
+                boolean hasLogo = (logo != null && logo.getWidth() > 0 && logo.getHeight() > 0);
+                float lockupW = hasLogo ? (logoSize + gap + titleW) : titleW;
+                float startX = Math.max(Math.round(width * 0.03f), (width - lockupW) / 2f);
+
+                if (hasLogo) {
+                    float logoY = headerCenterY - logoSize / 2f;
+                    float cornerR = Math.max(4f, logoSize * 0.22f);
+                    RectF logoDst = new RectF(startX, logoY, startX + logoSize, logoY + logoSize);
+                    android.graphics.Path clipPath = new android.graphics.Path();
+                    clipPath.addRoundRect(logoDst, cornerR, cornerR, android.graphics.Path.Direction.CW);
+                    canvas.save();
+                    canvas.clipPath(clipPath);
+                    canvas.drawBitmap(logo, null, logoDst, bitmapPaint);
+                    canvas.restore();
+
+                    Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    ringPaint.setStyle(Paint.Style.STROKE);
+                    ringPaint.setColor(cLogoRing);
+                    ringPaint.setStrokeWidth(Math.max(1f, Math.round(width * 0.0015f)));
+                    canvas.drawRoundRect(logoDst, cornerR, cornerR, ringPaint);
+                }
+
+                float titleX = hasLogo ? (startX + logoSize + gap) : startX;
+                Paint.FontMetrics fm = textPaint.getFontMetrics();
+                float titleBaseY = headerCenterY - (fm.ascent + fm.descent) / 2f;
+                canvas.drawText(headerTitle, titleX, titleBaseY, textPaint);
+
+                ByteArrayOutputStream outStream = new ByteArrayOutputStream();
+                outBitmap.compress(Bitmap.CompressFormat.JPEG, 90, outStream);
+                return outStream.toByteArray();
+            } catch (Throwable t) {
+                Log.w(TAG, "Native brand frame fallback skipped: " + t.getMessage());
+                return null;
+            } finally {
+                if (source != null) source.recycle();
+                if (logo != null) logo.recycle();
+                if (outBitmap != null) outBitmap.recycle();
+            }
         }
 
         private static void copy(InputStream input, OutputStream output) throws Exception {

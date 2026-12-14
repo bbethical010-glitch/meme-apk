@@ -26,6 +26,9 @@
         <item name="android:colorBackground">@color/dark_background</item>
         <item name="android:statusBarColor">#131313</item>
         <item name="android:navigationBarColor">#131313</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:fitsSystemWindows">false</item>
     </style>
 
 
@@ -37,5 +40,7 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash</item>
         <item name="android:statusBarColor">#131313</item>
         <item name="android:navigationBarColor">#131313</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:fitsSystemWindows">false</item>
     </style>
 </resources>

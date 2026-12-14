@@ -1,4 +1,4 @@
-import React, { useRef, useImperativeHandle, forwardRef, useEffect, useState } from 'react';
+import React, { useRef, useImperativeHandle, forwardRef, useEffect, useLayoutEffect, useState } from 'react';
 import { useSprings, to } from '@react-spring/web';
 import { useDrag } from '@use-gesture/react';
 import { MemeCard } from './MemeCard';
@@ -122,6 +122,8 @@ export const MemeStack = forwardRef<MemeStackRef, MemeStackProps>(
     ref
   ) => {
     const isDismissingRef = useRef(false);
+    const pendingRevertRef = useRef(false);
+    const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const lastTapTimeRef = useRef<number>(0);
     const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -154,7 +156,7 @@ export const MemeStack = forwardRef<MemeStackRef, MemeStackProps>(
     }));
 
     // Reset springs and dimensions whenever the top meme changes and we're not actively dismissing
-    useEffect(() => {
+    useLayoutEffect(() => {
       if (activeMeme?.url) {
         const cached = memeDimensionCache.get(activeMeme.url);
         if (cached) {
@@ -163,6 +165,39 @@ export const MemeStack = forwardRef<MemeStackRef, MemeStackProps>(
         } else {
           setActiveDimensions(null);
         }
+      }
+      if (pendingRevertRef.current) {
+        pendingRevertRef.current = false;
+        isDismissingRef.current = false;
+        if (dismissTimerRef.current) {
+          clearTimeout(dismissTimerRef.current);
+          dismissTimerRef.current = null;
+        }
+        api.stop();
+        api.start((index) => {
+          if (index === 0) {
+            return {
+              from: {
+                x: 0,
+                y: -180,
+                z: 0,
+                scale: 0.94,
+                rotateZ: -2,
+                opacity: 0.35,
+                zIndex: POS_CONFIG[0].zIndex,
+                boxShadow: POS_CONFIG[0].boxShadow,
+              },
+              to: { ...POS_CONFIG[0] },
+              config: { tension: 300, friction: 24, mass: 0.85 },
+            };
+          }
+          return {
+            ...POS_CONFIG[index],
+            config: currentSpringConfig,
+            immediate: false,
+          };
+        });
+        return;
       }
       if (!isDismissingRef.current) {
         api.start((index) => ({
@@ -220,7 +255,11 @@ export const MemeStack = forwardRef<MemeStackRef, MemeStackProps>(
       });
 
       // After flyout completes, notify parent to pop the queue and reset position values
-      setTimeout(() => {
+      if (dismissTimerRef.current) {
+        clearTimeout(dismissTimerRef.current);
+      }
+      dismissTimerRef.current = setTimeout(() => {
+        dismissTimerRef.current = null;
         onDismiss(decision, activeMeme);
         // Reset springs back to default layout for the new top 4 memes
         api.start((i) => ({
@@ -237,17 +276,13 @@ export const MemeStack = forwardRef<MemeStackRef, MemeStackProps>(
       triggerSkip: () => dismissCard('skip'),
       triggerSave: () => dismissCard('save'),
       triggerRevert: () => {
-        // Animate front card sliding/springing down from top (like Instagram reel swipe down)
-        api.start((i) => {
-          if (i === 0) {
-            return {
-              from: { y: -220, scale: 0.92, opacity: 0.4 },
-              to: { y: 0, scale: 1.0, opacity: 1.0 },
-              config: { tension: 280, friction: 22, mass: 0.9 },
-            };
-          }
-          return {};
-        });
+        // Defer revert spring until React commits the restored prevMeme at index 0
+        if (dismissTimerRef.current) {
+          clearTimeout(dismissTimerRef.current);
+          dismissTimerRef.current = null;
+        }
+        isDismissingRef.current = false;
+        pendingRevertRef.current = true;
       },
     }));
 

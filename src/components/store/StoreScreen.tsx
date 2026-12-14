@@ -50,6 +50,20 @@ export default function StoreScreen({ onClose, initialFocus }: StoreScreenProps)
     };
   }, [onClose]);
 
+  useEffect(() => {
+    const win = window as Window & { __memeCapsuleStoreBack?: () => boolean };
+    win.__memeCapsuleStoreBack = () => {
+      if (celebratedItem) {
+        setCelebratedItem(null);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete win.__memeCapsuleStoreBack;
+    };
+  }, [celebratedItem]);
+
   // Handle initial focus scroll
   useEffect(() => {
     if (initialFocus) {
@@ -329,7 +343,7 @@ export default function StoreScreen({ onClose, initialFocus }: StoreScreenProps)
             </div>
 
             <p className="text-[12px] text-neutral-300 mb-2.5 leading-snug">
-              Removes the free 3-board limit. Create and customize infinite themed meme binders.
+              Create and customize infinite themed meme binders with no board limit.
             </p>
 
             <div className="flex items-center gap-1.5 p-1.5 bg-black/50 border border-outline/40 mb-3 text-[10px] text-neutral-200">

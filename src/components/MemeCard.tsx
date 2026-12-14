@@ -4,10 +4,12 @@ import {
   Download,
   Flag,
   Share2,
-  Info,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import type { Meme } from '../types';
 import { memeDimensionCache } from '../utils/dimensions';
+import { fetchNativeImageDataUrl } from '../utils/nativeImage';
+import { RedditIcon } from './RedditIcon';
 
 interface MemeCardProps {
   meme: Meme;
@@ -67,6 +69,11 @@ export const MemeCard: React.FC<MemeCardProps> = ({
 }) => {
   const imgRef = React.useRef<HTMLImageElement>(null);
   const retryCountRef = React.useRef<number>(0);
+  const rescueAttemptedRef = React.useRef<boolean>(false);
+  const activeUrlRef = React.useRef<string>(meme.url);
+  const [displayUrl, setDisplayUrl] = useState<string>(meme.url);
+  const displayUrlRef = React.useRef<string>(meme.url);
+  displayUrlRef.current = displayUrl;
   const [imageLoaded, setImageLoaded] = useState<boolean>(() => {
     return Boolean(meme.url && memeDimensionCache.has(meme.url));
   });
@@ -86,6 +93,9 @@ export const MemeCard: React.FC<MemeCardProps> = ({
       if (meme.url) {
         memeDimensionCache.set(meme.url, dims);
       }
+      if (displayUrlRef.current && displayUrlRef.current !== meme.url) {
+        memeDimensionCache.set(displayUrlRef.current, dims);
+      }
       if (isActive && onDimensionsLoaded) {
         onDimensionsLoaded(dims);
       }
@@ -94,13 +104,14 @@ export const MemeCard: React.FC<MemeCardProps> = ({
 
   useEffect(() => {
     retryCountRef.current = 0;
+    rescueAttemptedRef.current = false;
+    activeUrlRef.current = meme.url;
+    displayUrlRef.current = meme.url;
+    setDisplayUrl(meme.url);
     const cached = meme.url ? memeDimensionCache.get(meme.url) : null;
     if (cached) {
       setMemeDimensions(cached);
       setImageLoaded(true);
-      if (isActive && onDimensionsLoaded) {
-        onDimensionsLoaded(cached);
-      }
     } else if (imgRef.current?.complete && imgRef.current?.naturalWidth > 0) {
       handleImageSuccess(imgRef.current.naturalWidth, imgRef.current.naturalHeight);
     } else {
@@ -108,19 +119,21 @@ export const MemeCard: React.FC<MemeCardProps> = ({
       setImageLoaded(false);
     }
     setImageError(false);
-  }, [meme.url, handleImageSuccess, isActive, onDimensionsLoaded]);
+    // Reset only when meme.url changes so swiping an already-rescued card to active doesn't discard its data URI
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meme.url]);
 
   // Recover seamlessly when returning to the app from an external share intent or background
   useEffect(() => {
     const handleVisibilityResume = () => {
-      if (document.visibilityState !== 'visible' || !meme.url) return;
+      if (document.visibilityState !== 'visible' || !displayUrl) return;
       const imgEl = imgRef.current;
       if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
         handleImageSuccess(imgEl.naturalWidth, imgEl.naturalHeight);
       } else if (imageError || (imgEl && !imgEl.complete)) {
         setImageError(false);
         if (imgEl) {
-          imgEl.src = meme.url;
+          imgEl.src = displayUrl;
         }
       }
     };
@@ -131,7 +144,7 @@ export const MemeCard: React.FC<MemeCardProps> = ({
       document.removeEventListener('visibilitychange', handleVisibilityResume);
       window.removeEventListener('focus', handleVisibilityResume);
     };
-  }, [meme.url, imageError, handleImageSuccess]);
+  }, [displayUrl, imageError, handleImageSuccess]);
 
   // When card transitions to active position (position 0), report dimensions if available
   useEffect(() => {
@@ -155,7 +168,7 @@ export const MemeCard: React.FC<MemeCardProps> = ({
           // Dismiss shimmer so whatever bytes arrived or browser rendering can be seen
           setImageLoaded(true);
         }
-      }, 2500);
+      }, 5000);
       return () => clearTimeout(timer);
     }
   }, [isActive, imageLoaded, imageError, handleImageSuccess]);
@@ -219,11 +232,12 @@ export const MemeCard: React.FC<MemeCardProps> = ({
         onPointerCancel={isActive ? onImagePointerUp : undefined}
         onPointerMove={isActive ? onImagePointerUp : undefined}
       >
-        {meme.url ? (
+        {displayUrl ? (
           <img
             ref={imgRef}
-            src={meme.url}
+            src={displayUrl}
             alt={meme.title || 'Meme'}
+            referrerPolicy="no-referrer"
             onLoad={(e) => {
               const target = e.currentTarget;
               handleImageSuccess(target.naturalWidth, target.naturalHeight);
@@ -233,13 +247,34 @@ export const MemeCard: React.FC<MemeCardProps> = ({
                 // Ignore background socket cancellation; visibilitychange listener will recover on resume
                 return;
               }
-              if (retryCountRef.current < 2 && meme.url) {
+              if (retryCountRef.current < 2 && displayUrl) {
                 retryCountRef.current += 1;
+                const retryTarget = displayUrl;
                 setTimeout(() => {
-                  if (imgRef.current && meme.url) {
-                    imgRef.current.src = meme.url;
+                  if (imgRef.current && activeUrlRef.current === meme.url) {
+                    imgRef.current.src = retryTarget;
                   }
                 }, 400 * retryCountRef.current);
+                return;
+              }
+              if (
+                !rescueAttemptedRef.current &&
+                Capacitor.isNativePlatform() &&
+                meme.url?.startsWith('https://')
+              ) {
+                rescueAttemptedRef.current = true;
+                const targetMemeUrl = meme.url;
+                void fetchNativeImageDataUrl(targetMemeUrl).then((rescuedDataUrl) => {
+                  if (activeUrlRef.current !== targetMemeUrl) return;
+                  if (rescuedDataUrl) {
+                    setImageError(false);
+                    setDisplayUrl(rescuedDataUrl);
+                  } else {
+                    console.warn('Image load error (native rescue failed) for meme:', targetMemeUrl);
+                    setImageError(true);
+                    setImageLoaded(true);
+                  }
+                });
                 return;
               }
               console.warn('Image load error for meme:', meme.url);
@@ -279,7 +314,7 @@ export const MemeCard: React.FC<MemeCardProps> = ({
 
         {/* Reaction badge (if user assigned emoji reaction to this meme) */}
         {reactionEmoji && (
-          <div className="absolute top-[12px] right-[12px] z-20 bg-background/90 border-[2px] border-outline px-1.5 py-0.5 text-[18px] leading-none pointer-events-none shadow-[2px_2px_0px_0px_#000]">
+          <div className={`absolute top-[12px] ${isActive && meme.source === 'Reddit' ? 'right-[48px]' : 'right-[12px]'} z-20 bg-background/90 border-[2px] border-outline px-1.5 py-0.5 text-[18px] leading-none pointer-events-none shadow-[2px_2px_0px_0px_#000]`}>
             {reactionEmoji}
           </div>
         )}
@@ -301,29 +336,21 @@ export const MemeCard: React.FC<MemeCardProps> = ({
         )}
       </div>
 
-      {/* Bottom Label Strip (Reddit Tag — Active Card Only) */}
+      {/* Top-Right Circular Reddit Badge (Active Card Only) */}
       {isActive && meme.source === 'Reddit' && (
-        <div
-          className="absolute bottom-0 w-full z-30 flex items-center justify-end px-[16px] py-[10px] pointer-events-none"
-          style={{
-            background: 'linear-gradient(transparent, rgba(13, 13, 13, 0.75))',
-          }}
+        <button
+          type="button"
+          {...createTapProps(() => {
+            if (onOpenRedditInfo) {
+              onOpenRedditInfo(meme);
+            }
+          })}
+          className="absolute top-[10px] right-[10px] z-30 pointer-events-auto w-7 h-7 rounded-full bg-white border-[2px] border-black flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.65)] active:scale-95 transition-transform cursor-pointer select-none overflow-hidden"
+          title="View Reddit info"
+          aria-label="View Reddit meme information"
         >
-          <button
-            type="button"
-            {...createTapProps(() => {
-              if (onOpenRedditInfo) {
-                onOpenRedditInfo(meme);
-              }
-            })}
-            className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 border-[2px] border-secondary-container bg-surface-container-lowest/90 text-secondary-container hover:bg-secondary-container hover:text-black font-label-md text-[10px] font-bold tracking-wider uppercase shadow-[2px_2px_0px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer select-none"
-            title="View Reddit info"
-            aria-label="View Reddit meme information"
-          >
-            <span>REDDIT</span>
-            <Info size={11} className="stroke-[2.5]" />
-          </button>
-        </div>
+          <RedditIcon size={24} fill="#FF4500" />
+        </button>
       )}
     </animated.div>
   );

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Meme, MoodBoard } from '../types';
+import { RedditIcon } from './RedditIcon';
 
 export interface VaultPreviewSheetProps {
   isOpen: boolean;
@@ -171,6 +172,23 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, activeIndex, memes.length, showMoreMenu]);
+
+  // Register Android back button handler for element-by-element dismissal
+  useEffect(() => {
+    if (!isOpen) return;
+    const win = window as Window & { __memeCapsuleVaultPreviewBack?: () => boolean };
+    win.__memeCapsuleVaultPreviewBack = () => {
+      if (showMoreMenu) {
+        setShowMoreMenu(false);
+        return true;
+      }
+      onClose();
+      return true;
+    };
+    return () => {
+      delete win.__memeCapsuleVaultPreviewBack;
+    };
+  }, [isOpen, showMoreMenu, onClose]);
 
   if (!isOpen || memes.length === 0) return null;
 
@@ -488,11 +506,9 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
                   className="h-9 px-3 bg-[#FF4500] border-2 border-black shadow-[2.5px_2.5px_0px_#000] flex items-center space-x-1.5 active:translate-x-0.5 active:translate-y-0.5 transition-none cursor-pointer"
                   title="Reddit Source Details"
                 >
+                  <RedditIcon size={16} fill="white" />
                   <span className="w-3.5 h-3.5 border border-white flex items-center justify-center text-[10px] font-bold text-white leading-none">
                     i
-                  </span>
-                  <span className="font-mono font-extrabold text-xs tracking-wider text-white">
-                    REDDIT
                   </span>
                 </button>
               ) : (
@@ -559,6 +575,7 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
                     <img
                       src={prevMeme.url}
                       alt=""
+                      referrerPolicy="no-referrer"
                       loading="eager"
                       className="w-auto h-auto object-contain block select-none pointer-events-none"
                       style={{
@@ -583,6 +600,7 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
                   <img
                     src={currentMeme.url}
                     alt=""
+                    referrerPolicy="no-referrer"
                     loading="eager"
                     className="w-auto h-auto object-contain block select-none pointer-events-none"
                     style={{
@@ -610,6 +628,7 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
                     <img
                       src={nextMeme.url}
                       alt=""
+                      referrerPolicy="no-referrer"
                       loading="eager"
                       className="w-auto h-auto object-contain block select-none pointer-events-none"
                       style={{
@@ -842,7 +861,7 @@ export const VaultPreviewSheet: React.FC<VaultPreviewSheetProps> = memo(({
                           : 'w-12 h-12 opacity-50 border-[1.5px] border-[#302d38] hover:opacity-80'
                       }`}
                     >
-                      <img src={m.url} alt="" className="w-full h-full object-cover" />
+                      <img src={m.url} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     </div>
                     {isActive ? (
                       <div className="w-5 h-[3px] bg-[#f4c300] mt-1.5" />

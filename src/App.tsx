@@ -73,7 +73,10 @@ import DateOfBirthModal from './components/DateOfBirthModal';
 import { MemeStack, MemeStackRef } from './components/MemeStack';
 import { VaultPreviewSheet } from './components/VaultPreviewSheet';
 import { memeDimensionCache, computeCanvasDimensions, CanvasDimensions } from './utils/dimensions';
+import { fetchNativeImageDataUrl, fetchNativeImageBlob } from './utils/nativeImage';
+import { composeBrandedMemeDataUrl, dataUrlToShareFile } from './utils/shareBrandedImage';
 import { initPushNotifications } from './services/pushNotifications';
+import { RedditIcon } from './components/RedditIcon';
 import type { Meme, MoodBoard, DismissDecision } from './types';
 
 export type { Meme, MoodBoard };
@@ -84,15 +87,21 @@ declare global {
       downloadImage: (url: string, fileName: string) => void;
       shareImage: (url: string, fileName: string, title: string) => void;
       shareImageToApp?: (url: string, fileName: string, shareText: string, targetPackage: string) => void;
+      shareBrandedImageToApp?: (url: string, fileName: string, shareText: string, targetPackage: string) => void;
       shouldRestoreRunningSession?: () => boolean;
       openPlayStoreListing?: () => void;
     };
+    __memeCapsuleHandleBack?: () => boolean;
+    __memeCapsuleVaultPreviewBack?: () => boolean;
+    __memeCapsuleStoreBack?: () => boolean;
   }
 }
 
 const RANDOM_MEME_ENDPOINT = 'https://meme-capsule-eww.pages.dev/api/random-meme';
 const REDDIT_MEME_ENDPOINT = 'https://meme-api.com/gimme';
 const FREE_VAULT_LIMIT = 100;
+const FREE_PINNED_LIMIT = 100;
+const PIN_WARNING_THRESHOLD = 90;
 
 const getBoardHex = (color?: string): string => {
   if (!color) return '#f4c300';
@@ -175,39 +184,130 @@ const normalizeRedditMeme = (data: RedditMemePayload): Meme => ({
   postLink: data.postLink || (data.subreddit ? `https://reddit.com/r/${data.subreddit}` : undefined),
 });
 
+class HttpStatusError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const fetchWithTimeout = async (url: string, timeoutMs = 12000) => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+      signal: controller?.signal,
+    });
+    if (!res.ok) throw new HttpStatusError(`Meme source returned ${res.status}`, res.status);
+    return await res.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 const fetchJson = async (url: string) => {
   if (Capacitor.isNativePlatform()) {
-    const response = await CapacitorHttp.get({
-      url,
-      headers: { Accept: 'application/json' },
-      connectTimeout: 15000,
-      readTimeout: 15000,
-    });
+    // Try Chromium WebView fetch first (Happy Eyeballs IPv4/IPv6 + HTTP/3 + Chrome UA),
+    // and fall back to native CapacitorHttp for endpoints without CORS headers.
+    try {
+      return await fetchWithTimeout(url, 12000);
+    } catch (webFetchErr) {
+      if (webFetchErr instanceof HttpStatusError && webFetchErr.status === 429) {
+        throw webFetchErr;
+      }
+      const response = await CapacitorHttp.get({
+        url,
+        headers: { Accept: 'application/json' },
+        connectTimeout: 12000,
+        readTimeout: 12000,
+      });
 
-    if (response.status < 200 || response.status >= 300) {
-      throw new Error(`Meme Capsule backend returned ${response.status}`);
+      if (response.status < 200 || response.status >= 300) {
+        throw new HttpStatusError(`Meme Capsule backend returned ${response.status}`, response.status);
+      }
+
+      if (typeof response.data === 'string') {
+        return JSON.parse(response.data);
+      }
+      if (response.data && typeof response.data === 'object') {
+        return response.data;
+      }
+      throw webFetchErr;
     }
-
-    return typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
   }
 
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Meme source returned ${res.status}`);
-  return res.json();
+  return fetchWithTimeout(url, 12000);
+};
+
+const getCryptoRandomInt = (max: number): number => {
+  if (max <= 1) return 0;
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] % max;
+    }
+  } catch {}
+  return Math.floor(Math.random() * max);
+};
+
+const getRandomNonce = (): string => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(2);
+      crypto.getRandomValues(buf);
+      return `${buf[0].toString(36)}-${buf[1].toString(36)}`;
+    }
+  } catch {}
+  return `${Math.random().toString(36).substring(2, 9)}-${Date.now().toString(36)}`;
+};
+
+const DEVICE_FEED_SALT_KEY = 'meme_capsule_device_salt';
+
+const getOrCreateDeviceFeedSalt = (): number => {
+  try {
+    const existing = localStorage.getItem(DEVICE_FEED_SALT_KEY);
+    if (existing) {
+      const parsed = parseInt(existing, 10);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+    const fresh = 1000 + getCryptoRandomInt(990000);
+    localStorage.setItem(DEVICE_FEED_SALT_KEY, String(fresh));
+    return fresh;
+  } catch {
+    return 1000 + getCryptoRandomInt(990000);
+  }
+};
+
+const SESSION_REDDIT_PHASE_OFFSET = getCryptoRandomInt(3);
+let redditRelayCooldownUntil = 0;
+
+const MAX_SERVER_EXCLUDE_IDS = 50;
+
+const isEmergencyFallbackMeme = (item: Pick<Meme, 'id' | 'url' | 'author'> | null | undefined): boolean => {
+  if (!item) return false;
+  if (item.author === 'original-starter-pack') return true;
+  if (item.id && (item.id.startsWith('vault-drop-') || /^meme-00[1-9]$/.test(item.id))) return true;
+  return Boolean(item.url && item.url.startsWith('data:image/svg+xml'));
 };
 
 const fetchBackendMemePayload = (excludeIds?: string[]) => {
   const url = new URL(RANDOM_MEME_ENDPOINT);
   url.searchParams.set('_ts', String(Date.now()));
-  url.searchParams.set('_nonce', Math.random().toString(36).substring(2, 9));
+  url.searchParams.set('_nonce', getRandomNonce());
+  url.searchParams.set('salt', String(getOrCreateDeviceFeedSalt()));
   if (excludeIds && excludeIds.length > 0) {
-    url.searchParams.set('exclude', excludeIds.slice(0, 50).join(','));
+    url.searchParams.set('exclude', excludeIds.slice(0, MAX_SERVER_EXCLUDE_IDS).join(','));
   }
   return fetchJson(url.toString());
 };
 const fetchRedditMemePayload = () => {
   const url = new URL(REDDIT_MEME_ENDPOINT);
   url.searchParams.set('_ts', String(Date.now()));
+  url.searchParams.set('_nonce', getRandomNonce());
   return fetchJson(url.toString());
 };
 
@@ -312,7 +412,7 @@ function loadPersistedSession(): ActiveSessionSnapshot | null {
     } catch {
       reportedList = [];
     }
-    if (reportedList.includes(parsed.meme.url)) return null;
+    if (reportedList.includes(parsed.meme.url) || isEmergencyFallbackMeme(parsed.meme)) return null;
 
     if (parsed.dimensions && typeof parsed.dimensions === 'object') {
       for (const [url, dims] of Object.entries(parsed.dimensions)) {
@@ -323,10 +423,10 @@ function loadPersistedSession(): ActiveSessionSnapshot | null {
     }
 
     const filteredQueue = Array.isArray(parsed.memeQueue)
-      ? parsed.memeQueue.filter((m) => m && m.url && !reportedList.includes(m.url))
+      ? parsed.memeQueue.filter((m) => m && m.url && !reportedList.includes(m.url) && !isEmergencyFallbackMeme(m))
       : [];
     const filteredHistory = Array.isArray(parsed.memeHistory)
-      ? parsed.memeHistory.filter((m) => m && m.url && !reportedList.includes(m.url))
+      ? parsed.memeHistory.filter((m) => m && m.url && !reportedList.includes(m.url) && !isEmergencyFallbackMeme(m))
       : [parsed.meme];
 
     return {
@@ -383,6 +483,22 @@ export default function App() {
   const hydratedSession = initialSessionRef.current;
 
   const [activeTab, setActiveTab] = useState<TabType>(() => hydratedSession?.activeTab || 'home');
+  const tabHistoryRef = useRef<TabType[]>([]);
+  const navigateToTab = useCallback((nextTab: TabType) => {
+    setActiveTab((current) => {
+      if (current === nextTab) return current;
+      if (nextTab === 'home') {
+        tabHistoryRef.current = [];
+      } else {
+        const stack = tabHistoryRef.current;
+        if (stack[stack.length - 1] !== current) {
+          stack.push(current);
+          if (stack.length > 12) stack.shift();
+        }
+      }
+      return nextTab;
+    });
+  }, []);
   const [screen, setScreen] = useState<ScreenState>(() => (hydratedSession?.meme ? 'viewing' : 'waiting'));
   const [meme, setMeme] = useState<Meme | null>(() => hydratedSession?.meme || null);
   const [imageFailed, setImageFailed] = useState(false);
@@ -393,7 +509,21 @@ export default function App() {
   const [moodBoards, setMoodBoards] = useState<MoodBoard[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
   const [isBoardComposerOpen, setIsBoardComposerOpen] = useState(false);
+  const [pendingBoardPinMeme, setPendingBoardPinMeme] = useState<Meme | null>(null);
   const [boardTitle, setBoardTitle] = useState('');
+  const [pinLimitWarning, setPinLimitWarning] = useState<{
+    remaining: number;
+    reached: boolean;
+    context: 'boards' | 'vault';
+  } | null>(null);
+  const pinWarningTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showLimitCountdownWarning = useCallback((remaining: number, reached: boolean, context: 'boards' | 'vault') => {
+    setPinLimitWarning({ remaining: Math.max(0, remaining), reached, context });
+    if (pinWarningTimeoutRef.current) clearTimeout(pinWarningTimeoutRef.current);
+    pinWarningTimeoutRef.current = setTimeout(() => {
+      setPinLimitWarning(null);
+    }, reached ? 6000 : 5000);
+  }, []);
   const [totalMemesViewed, setTotalMemesViewed] = useState(0);
   const [totalMemesFetched, setTotalMemesFetched] = useState(0);
   const [likedMemes, setLikedMemes] = useState<string[]>([]);
@@ -607,11 +737,17 @@ export default function App() {
   const pendingRefillRef = useRef(false);
   const memeQueueRef = useRef<Meme[]>(memeQueue);
   memeQueueRef.current = memeQueue;
+  const memeRef = useRef<Meme | null>(meme);
+  memeRef.current = meme;
+  const memeHistoryRef = useRef<Meme[]>(memeHistory);
+  memeHistoryRef.current = memeHistory;
+  const historyIndexRef = useRef<number>(historyIndex);
+  historyIndexRef.current = historyIndex;
   const stackBatchTotalRef = useRef<number>(
     Math.max(STACK_BATCH_SIZE, (hydratedSession?.memeQueue?.length || 0) + 1)
   );
   const stackBatchViewedRef = useRef<number>(0);
-  const fetchSeedCursorRef = useRef<number>(0);
+  const fetchSeedCursorRef = useRef<number>(getOrCreateDeviceFeedSalt());
 
   // Active session snapshot persistence (prevents losing active meme & queue when sharing to external apps or backgrounding)
   const sessionStateRef = useRef({
@@ -654,7 +790,9 @@ export default function App() {
         '[]'
       );
       const validStoredUrls = Array.isArray(storedUrls)
-        ? storedUrls.filter((u): u is string => typeof u === 'string')
+        ? storedUrls.filter(
+            (u): u is string => typeof u === 'string' && !u.startsWith('data:image/svg+xml')
+          )
         : [];
       seenMemeUrlsRef.current = new Set<string>(validStoredUrls);
 
@@ -663,7 +801,10 @@ export default function App() {
         localStorage.getItem(SEEN_MEME_IDS_STORAGE_KEY) || '[]'
       );
       const validStoredIds = Array.isArray(storedIds)
-        ? storedIds.filter((id): id is string => typeof id === 'string')
+        ? storedIds.filter(
+            (id): id is string =>
+              typeof id === 'string' && !id.startsWith('vault-drop-') && !/^meme-00[1-9]$/.test(id)
+          )
         : [];
       seenMemeIdsRef.current = new Set<string>(validStoredIds);
       seenMemeIdsListRef.current = [...validStoredIds];
@@ -675,8 +816,9 @@ export default function App() {
     seenMemeUrlsInitRef.current = true;
   }
 
-  const addToSeenMemes = useCallback((url: string, id?: string) => {
+  const addToSeenMemes = useCallback((url: string, id?: string, author?: string) => {
     if (!url) return;
+    if (isEmergencyFallbackMeme({ id, url, author })) return;
     seenMemeUrlsRef.current.add(url);
     if (id && !seenMemeIdsRef.current.has(id)) {
       seenMemeIdsRef.current.add(id);
@@ -692,15 +834,28 @@ export default function App() {
   }, []);
 
   // Helper to extract optimal 50-ID exclusion window for Cloudflare D1 query
+  // Stays safely under D1's 100 bind-parameter limit even with OFFSET and NSFW bindings
   const getExcludeIdsForServer = useCallback((tempExcludedIds: string[] = []): string[] => {
     const allSeen = seenMemeIdsListRef.current;
     const combined = new Set<string>(tempExcludedIds);
 
+    if (sessionStateRef.current.meme?.id && !isEmergencyFallbackMeme(sessionStateRef.current.meme)) {
+      combined.add(sessionStateRef.current.meme.id);
+    }
+    for (const queued of memeQueueRef.current) {
+      if (queued.id && !isEmergencyFallbackMeme(queued) && combined.size < MAX_SERVER_EXCLUDE_IDS) {
+        combined.add(queued.id);
+      }
+    }
+    inFlightIdsRef.current.forEach((id) => {
+      if (id && combined.size < MAX_SERVER_EXCLUDE_IDS) combined.add(id);
+    });
+
     // Prioritize the latest seen memes so recent drops are strictly excluded in SQL
-    for (let i = allSeen.length - 1; i >= 0 && combined.size < 50; i--) {
+    for (let i = allSeen.length - 1; i >= 0 && combined.size < MAX_SERVER_EXCLUDE_IDS; i--) {
       combined.add(allSeen[i]);
     }
-    return Array.from(combined).slice(0, 50);
+    return Array.from(combined).slice(0, MAX_SERVER_EXCLUDE_IDS);
   }, []);
 
   const persistActiveSession = useCallback((forExternalShare = false) => {
@@ -1321,10 +1476,11 @@ export default function App() {
     await watchForReward(() => { void fetchMeme(); }, 'REWARD UNLOCKED! FRESH DROP INCOMING!');
   };
 
-const preloadImage = (url: string, timeoutMs = 3500): Promise<boolean> => {
+const preloadImageWithFallback = (url: string, timeoutMs = 8000): Promise<{ ok: boolean; resolvedUrl?: string }> => {
   return new Promise((resolve) => {
-    if (!url) return resolve(false);
+    if (!url) return resolve({ ok: false });
     const img = new Image();
+    img.referrerPolicy = 'no-referrer';
     let timer: ReturnType<typeof setTimeout> | null = null;
     let settled = false;
 
@@ -1338,17 +1494,28 @@ const preloadImage = (url: string, timeoutMs = 3500): Promise<boolean> => {
       if (settled) return;
       settled = true;
       cleanup();
-      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const ok = img.naturalWidth > 0 && img.naturalHeight > 0;
+      if (ok) {
         memeDimensionCache.set(url, { width: img.naturalWidth, height: img.naturalHeight });
       }
-      resolve(img.naturalWidth > 0 && img.naturalHeight > 0);
+      resolve({ ok, resolvedUrl: url });
     };
 
     img.onerror = () => {
       if (settled) return;
       settled = true;
       cleanup();
-      resolve(false);
+      if (Capacitor.isNativePlatform() && url.startsWith('https://')) {
+        void fetchNativeImageDataUrl(url).then((rescuedDataUrl) => {
+          if (rescuedDataUrl) {
+            resolve({ ok: true, resolvedUrl: rescuedDataUrl });
+          } else {
+            resolve({ ok: false });
+          }
+        });
+        return;
+      }
+      resolve({ ok: false });
     };
 
     timer = setTimeout(() => {
@@ -1357,16 +1524,21 @@ const preloadImage = (url: string, timeoutMs = 3500): Promise<boolean> => {
       cleanup();
       // On slower mobile connections, if URL is well-formed, allow it through
       // so the card displays immediately rather than choking on retry loops
-      resolve(isValidImageUrl(url));
+      resolve({ ok: isValidImageUrl(url), resolvedUrl: url });
     }, timeoutMs);
 
     img.src = url;
     if (img.complete && img.naturalWidth > 0) {
       settled = true;
       cleanup();
-      resolve(true);
+      resolve({ ok: true, resolvedUrl: url });
     }
   });
+};
+
+const preloadImage = async (url: string, timeoutMs = 5000): Promise<boolean> => {
+  const res = await preloadImageWithFallback(url, timeoutMs);
+  return res.ok;
 };
 
 const isValidImageUrl = (url: string): boolean => {
@@ -1425,18 +1597,44 @@ const CURATED_FALLBACK_MEMES: Meme[] = [
   },
 ];
 
-const getCuratedFallbackMeme = (seed: number): Meme => {
-  const index = Math.abs(seed) % CURATED_FALLBACK_MEMES.length;
-  const chosen = CURATED_FALLBACK_MEMES[index];
+const shuffleFallbackPool = (items: Meme[]): Meme[] => {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = getCryptoRandomInt(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+
+const SHUFFLED_FALLBACK_MEMES = shuffleFallbackPool(CURATED_FALLBACK_MEMES);
+
+const getCuratedFallbackMeme = (seed: number, excludeUrls?: Set<string>): Meme => {
+  const pool = excludeUrls && excludeUrls.size > 0
+    ? SHUFFLED_FALLBACK_MEMES.filter((m) => !excludeUrls.has(m.url))
+    : SHUFFLED_FALLBACK_MEMES;
+  const activePool = pool.length > 0 ? pool : SHUFFLED_FALLBACK_MEMES;
+  const randomIndex = getCryptoRandomInt(activePool.length);
+  const chosen = activePool[randomIndex];
   return {
     ...chosen,
-    id: `${chosen.id}-${seed}`,
+    id: `${chosen.id}-${seed}-${getRandomNonce()}`,
   };
 };
 
-const fetchMixedMeme = async (nextViewed: number, excludeIds?: string[]): Promise<Meme> => {
+const REDDIT_COOLDOWN_MS = 5 * 60 * 1000;
+const BACKEND_QUOTA_COOLDOWN_MS = 60 * 1000;
+let backendQuotaCooldownUntil = 0;
+
+const fetchMixedMeme = async (
+  nextViewed: number,
+  excludeIds?: string[],
+  skipReddit = false
+): Promise<Meme> => {
   const allowReddit = localStorage.getItem('pref_reddit_stream') !== 'false';
-  const shouldFetchReddit = allowReddit && nextViewed % 3 === 0;
+  const isRedditHealthy = Date.now() >= redditRelayCooldownUntil;
+  const isBackendHealthy = Date.now() >= backendQuotaCooldownUntil;
+  const shouldFetchReddit =
+    !skipReddit && allowReddit && isRedditHealthy && (nextViewed + SESSION_REDDIT_PHASE_OFFSET) % 3 === 0;
 
   if (shouldFetchReddit) {
     try {
@@ -1447,11 +1645,15 @@ const fetchMixedMeme = async (nextViewed: number, excludeIds?: string[]): Promis
       }
       return redditMeme;
     } catch (error) {
-      console.warn('Reddit meme fetch failed, falling back to backend', error);
+      redditRelayCooldownUntil = Date.now() + REDDIT_COOLDOWN_MS;
+      console.warn('Reddit meme fetch failed (entering 5m cooldown), falling back to backend', error);
     }
   }
 
   try {
+    if (!isBackendHealthy) {
+      throw new HttpStatusError('Meme Capsule D1 quota cooldown active', 429);
+    }
     const json = await fetchBackendMemePayload(excludeIds);
     if (!json?.meme) throw new Error('Unexpected Meme Capsule payload');
     const memeData: BackendMemePayload = json.meme;
@@ -1473,7 +1675,11 @@ const fetchMixedMeme = async (nextViewed: number, excludeIds?: string[]): Promis
     }
     return backendMeme;
   } catch (backendError) {
-    if (allowReddit) {
+    if (backendError instanceof HttpStatusError && backendError.status === 429) {
+      backendQuotaCooldownUntil = Date.now() + BACKEND_QUOTA_COOLDOWN_MS;
+      console.warn('Backend returned HTTP 429 (entering 60s cooldown), trying Reddit fallback');
+    }
+    if (allowReddit && Date.now() >= redditRelayCooldownUntil) {
       console.warn('Backend meme fetch failed, trying Reddit fallback', backendError);
       try {
         const reddit = await fetchRedditMemePayload();
@@ -1481,27 +1687,53 @@ const fetchMixedMeme = async (nextViewed: number, excludeIds?: string[]): Promis
         if (redditMeme.url && !reddit.nsfw && !reddit.spoiler && isValidImageUrl(redditMeme.url)) {
           return redditMeme;
         }
-      } catch {}
+      } catch {
+        redditRelayCooldownUntil = Date.now() + REDDIT_COOLDOWN_MS;
+      }
     }
     throw backendError;
   }
 };
 
-const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme> => {
+const fetchValidMeme = async (
+  nextViewed: number,
+  maxRetries = 35,
+  preferBackendFirst = false
+): Promise<Meme> => {
   let reportedList: string[] = [];
   try {
     reportedList = JSON.parse(localStorage.getItem('reported_memes') || '[]');
   } catch (e) {}
 
   let candidateFallback: Meme | null = null;
+  let serverEmergencyFallback: Meme | null = null;
+  let emergencyFallbackHits = 0;
+  let consecutiveNetworkFailures = 0;
   const retryExcludedIds: string[] = [];
 
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       // Build dynamic exclusion query: combines recent seen IDs + duplicate candidates encountered during this retry sequence
       const excludeList = getExcludeIdsForServer(retryExcludedIds);
-      const candidate = await fetchMixedMeme(nextViewed + attempt, excludeList);
+      const candidate = await fetchMixedMeme(
+        nextViewed + attempt,
+        excludeList,
+        preferBackendFirst && attempt === 0
+      );
+      consecutiveNetworkFailures = 0;
       if (!candidate?.url) continue;
+
+      const isFallbackPayload = isEmergencyFallbackMeme(candidate);
+      if (isFallbackPayload) {
+        emergencyFallbackHits += 1;
+        if (!serverEmergencyFallback) {
+          serverEmergencyFallback = candidate;
+        }
+        // If backend itself is currently returning starter-pack fallbacks repeatedly, break early instead of spinning 35 times
+        if (emergencyFallbackHits >= 3) {
+          break;
+        }
+      }
 
       // 1. Skip reported / blocked memes
       if (reportedList.includes(candidate.url) || (candidate.id && reportedList.includes(candidate.id))) {
@@ -1539,7 +1771,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         if (candidate.id && !retryExcludedIds.includes(candidate.id)) {
           retryExcludedIds.push(candidate.id);
         }
-        if (!candidateFallback) {
+        if (!isFallbackPayload && !candidateFallback) {
           candidateFallback = candidate;
         }
         continue;
@@ -1549,25 +1781,38 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       inFlightUrlsRef.current.add(candidate.url);
       if (candidate.id) inFlightIdsRef.current.add(candidate.id);
 
-      const isLoaded = await preloadImage(candidate.url, 3500);
-      if (isLoaded) {
+      let preloadResult: { ok: boolean; resolvedUrl?: string } = { ok: false };
+      try {
+        preloadResult = await preloadImageWithFallback(candidate.url, 8000);
+      } finally {
+        if (!preloadResult.ok) {
+          inFlightUrlsRef.current.delete(candidate.url);
+          if (candidate.id) inFlightIdsRef.current.delete(candidate.id);
+        }
+      }
+      if (preloadResult.ok) {
+        if (preloadResult.resolvedUrl && preloadResult.resolvedUrl !== candidate.url) {
+          inFlightUrlsRef.current.delete(candidate.url);
+          candidate.url = preloadResult.resolvedUrl;
+          inFlightUrlsRef.current.add(candidate.url);
+        }
         return candidate;
       }
 
-      // Preload failed/timed out, release from in-flight
-      inFlightUrlsRef.current.delete(candidate.url);
-      if (candidate.id) inFlightIdsRef.current.delete(candidate.id);
       console.warn(`[Attempt ${attempt + 1}/${maxRetries}] Preload failed for ${candidate.url}. Retrying next...`);
     } catch (err) {
+      consecutiveNetworkFailures += 1;
       console.warn(`[Attempt ${attempt + 1}/${maxRetries}] Fetch candidate failed:`, err);
+      if (consecutiveNetworkFailures >= 3) {
+        break;
+      }
     }
   }
 
-  // If after maxRetries all fetched memes were in the seen set,
-  // the user has consumed 100% of the active curated catalog (~750-800 memes).
-  // Per specification: The user is never stopped, and the capsule is never depleted.
+  // If after maxRetries all fetched genuine catalog memes were in the seen set,
+  // the user has consumed 100% of the active curated catalog.
   // Seamlessly begin a fresh cycle so browsing remains continuous and infinite.
-  if (candidateFallback) {
+  if (candidateFallback && !isEmergencyFallbackMeme(candidateFallback)) {
     console.log('[Meme Capsule Engine] Catalog 100% consumed. Starting fresh cycle.');
     seenMemeUrlsRef.current.clear();
     seenMemeIdsRef.current.clear();
@@ -1578,8 +1823,14 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     return candidateFallback;
   }
 
-  // Graceful fallback to verified curated vault meme
-  return getCuratedFallbackMeme(nextViewed);
+  // Graceful fallback to randomized curated vault meme (avoiding active/queued/seen URLs)
+  const avoidFallbackUrls = new Set<string>(seenMemeUrlsRef.current);
+  if (sessionStateRef.current.meme?.url) avoidFallbackUrls.add(sessionStateRef.current.meme.url);
+  memeQueueRef.current.forEach((m) => avoidFallbackUrls.add(m.url));
+  if (serverEmergencyFallback && !avoidFallbackUrls.has(serverEmergencyFallback.url)) {
+    return serverEmergencyFallback;
+  }
+  return getCuratedFallbackMeme(nextViewed, avoidFallbackUrls);
 };
 
   const showToast = (text: string, type: 'primary' | 'secondary' | 'tertiary' | 'success' = 'primary') => {
@@ -1687,8 +1938,11 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     setLikedMemes([]);
     setMemeReactions({});
     setMemeHistory([]);
+    memeHistoryRef.current = [];
     setHistoryIndex(-1);
+    historyIndexRef.current = -1;
     setMemeQueue([]);
+    memeQueueRef.current = [];
     seenMemeUrlsRef.current.clear();
     seenMemeIdsRef.current.clear();
     seenMemeIdsListRef.current = [];
@@ -1734,11 +1988,15 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     setLikedMemes([]);
     setMemeReactions({});
     setMemeHistory([]);
+    memeHistoryRef.current = [];
     setHistoryIndex(-1);
+    historyIndexRef.current = -1;
     setMemeQueue([]);
+    memeQueueRef.current = [];
     setMultiDropMemes([]);
     setIsMultiDropView(false);
     setMeme(null);
+    memeRef.current = null;
     setScreen('waiting');
 
     // 2. Clear Vault, Mood Boards, and Pinboard
@@ -1840,30 +2098,59 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     setTouchDeltaY(delta);
   }, [touchStartY, isTransitioning]);
 
+  const advanceHistoryWithMeme = useCallback((nextMeme: Meme) => {
+    const prevHistory = memeHistoryRef.current;
+    const currIdx = historyIndexRef.current;
+
+    if (currIdx !== -1 && currIdx + 1 < prevHistory.length && prevHistory[currIdx + 1]?.url === nextMeme.url) {
+      const nextIdx = currIdx + 1 >= prevHistory.length - 1 ? -1 : currIdx + 1;
+      historyIndexRef.current = nextIdx;
+      setHistoryIndex(nextIdx);
+      return;
+    }
+
+    const baseHistory =
+      currIdx !== -1 && currIdx >= 0 && currIdx < prevHistory.length
+        ? prevHistory.slice(0, currIdx + 1)
+        : prevHistory;
+    const updated =
+      baseHistory[baseHistory.length - 1]?.url === nextMeme.url
+        ? baseHistory
+        : [...baseHistory.slice(-14), nextMeme];
+    memeHistoryRef.current = updated;
+    historyIndexRef.current = -1;
+    setMemeHistory(updated);
+    setHistoryIndex(-1);
+  }, []);
+
   // Seamless in-place card advance if user speed-swipes faster than network without ever breaking flow with the loading screen
   const advanceInlineWithoutLoadingScreen = useCallback(async () => {
     const nextViewed = totalMemesViewed + 1;
-    void fillPipeline(memeQueueRef.current.length, nextViewed + queueFetchCounter);
+    fetchSeedCursorRef.current += 1;
+    const inlineSeed = fetchSeedCursorRef.current;
+    void fillPipeline(memeQueueRef.current.length, inlineSeed + queueFetchCounter);
     try {
-      const nextMeme = await fetchValidMeme(nextViewed + 1);
+      const nextMeme = await fetchValidMeme(inlineSeed);
       inFlightUrlsRef.current.delete(nextMeme.url);
       if (nextMeme.id) inFlightIdsRef.current.delete(nextMeme.id);
       addToSeenMemes(nextMeme.url, nextMeme.id);
       persistSeenMemes();
       setImageFailed(false);
+      memeRef.current = nextMeme;
       setMeme(nextMeme);
+      const cachedDims = memeDimensionCache.get(nextMeme.url);
+      if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
       setScreen('viewing');
       setTotalMemesViewed(nextViewed);
       setTotalMemesFetched(Math.max(totalMemesFetched, nextViewed));
       localStorage.setItem('total_memes_viewed', nextViewed.toString());
       localStorage.setItem('total_memes_fetched', Math.max(totalMemesFetched, nextViewed).toString());
-      setMemeHistory((prev) => [...prev.slice(-14), nextMeme]);
-      setHistoryIndex(-1);
+      advanceHistoryWithMeme(nextMeme);
       if (nextMeme.id) trackEvent(nextMeme.id, 'view');
     } catch (err) {
       console.warn('Inline meme advance fallback error:', err);
     }
-  }, [totalMemesViewed, totalMemesFetched, queueFetchCounter, fillPipeline, trackEvent, addToSeenMemes, persistSeenMemes]);
+  }, [totalMemesViewed, totalMemesFetched, queueFetchCounter, fillPipeline, trackEvent, addToSeenMemes, persistSeenMemes, advanceHistoryWithMeme]);
 
   const swipeToNext = useCallback(() => {
     setShowReactionPicker(false);
@@ -1886,7 +2173,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         setExitDirection(null);
         setSwipeDirection('up');
         setImageFailed(false);
+        memeRef.current = nextMeme;
         setMeme(nextMeme);
+        const cachedDims = memeDimensionCache.get(nextMeme.url);
+        if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
         setMemeQueue(remainingQueue);
         addToSeenMemes(nextMeme.url, nextMeme.id);
         persistSeenMemes();
@@ -1895,8 +2185,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         setTotalMemesFetched(Math.max(totalMemesFetched, nextViewed));
         localStorage.setItem('total_memes_viewed', nextViewed.toString());
         localStorage.setItem('total_memes_fetched', Math.max(totalMemesFetched, nextViewed).toString());
-        setMemeHistory(prev => [...prev.slice(-14), nextMeme]);
-        setHistoryIndex(-1);
+        advanceHistoryWithMeme(nextMeme);
 
         if (nextMeme.id) trackEvent(nextMeme.id, 'view');
 
@@ -1924,54 +2213,105 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     trackEvent,
     addToSeenMemes,
     persistSeenMemes,
+    advanceHistoryWithMeme,
   ]);
 
   const lastRevertTimestampRef = useRef<number>(0);
-  const lastTopSpaceTapRef = useRef<number>(0);
 
   const triggerRevertPreviousMeme = useCallback(() => {
     const now = Date.now();
-    if (now - lastRevertTimestampRef.current < 450) {
+    if (now - lastRevertTimestampRef.current < 140) {
       return;
     }
     lastRevertTimestampRef.current = now;
 
-    if (memeHistory.length < 2 && historyIndex <= 0) {
+    // Support rewinding within an active Multi-Drop session if applicable
+    const stateSnap = sessionStateRef.current;
+    if (stateSnap.isMultiDropView && stateSnap.multiDropMemes.length > 1) {
+      const targetMultiIdx = stateSnap.multiDropIndex - 1;
+      if (targetMultiIdx < 0) return;
+      const prevMultiMeme = stateSnap.multiDropMemes[targetMultiIdx];
+      if (!prevMultiMeme) return;
+      setShowReactionPicker(false);
+      setShowBoardPicker(false);
+      setImageFailed(false);
+      setMultiDropIndex(targetMultiIdx);
+      memeRef.current = prevMultiMeme;
+      setMeme(prevMultiMeme);
+      const cachedDims = memeDimensionCache.get(prevMultiMeme.url);
+      if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
+      stackRef.current?.triggerRevert?.();
+      try {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([12, 24, 12]);
+        }
+      } catch {}
       return;
     }
 
-    const currentIdx =
-      historyIndex === -1
-        ? (meme ? memeHistory.findIndex((m) => m.url === meme.url) : -1)
-        : historyIndex;
+    const currentHistory = memeHistoryRef.current;
+    if (currentHistory.length === 0) {
+      return;
+    }
 
-    const effectiveIdx = currentIdx !== -1 ? currentIdx : memeHistory.length - 1;
+    const activeMeme = memeRef.current;
+    let effectiveIdx = historyIndexRef.current;
+    if (effectiveIdx < 0 || effectiveIdx >= currentHistory.length) {
+      effectiveIdx = -1;
+      if (activeMeme) {
+        for (let i = currentHistory.length - 1; i >= 0; i--) {
+          if (currentHistory[i]?.url === activeMeme.url) {
+            effectiveIdx = i;
+            break;
+          }
+        }
+      }
+      if (effectiveIdx === -1) {
+        effectiveIdx = activeMeme && currentHistory[currentHistory.length - 1]?.url !== activeMeme.url
+          ? currentHistory.length
+          : currentHistory.length - 1;
+      }
+    }
+
     const targetIdx = effectiveIdx - 1;
-
-    if (targetIdx < 0 || targetIdx >= memeHistory.length) {
+    if (targetIdx < 0 || targetIdx >= currentHistory.length) {
       return;
     }
 
-    const prevMeme = memeHistory[targetIdx];
+    const prevMeme = currentHistory[targetIdx];
     if (!prevMeme) return;
+
+    // Ensure activeMeme is preserved at history tail if it missed recording
+    if (activeMeme && effectiveIdx === currentHistory.length) {
+      const nextHist = [...currentHistory.slice(-14), activeMeme];
+      memeHistoryRef.current = nextHist;
+      setMemeHistory(nextHist);
+    }
 
     setShowReactionPicker(false);
     setShowBoardPicker(false);
 
-    // Keep current meme in queue right behind prevMeme so user can forward-swipe back to it
-    if (meme) {
-      setMemeQueue((prevQueue) => {
-        const filtered = prevQueue.filter((m) => m.url !== meme.url && m.url !== prevMeme.url);
-        return [meme, ...filtered];
-      });
+    // Synchronously update BOTH memeQueueRef and memeQueue so swiping forward restores activeMeme cleanly
+    if (activeMeme && activeMeme.url !== prevMeme.url) {
+      const currentQueue = memeQueueRef.current.length > 0 ? memeQueueRef.current : stateSnap.memeQueue;
+      const filtered = currentQueue.filter((m) => m.url !== activeMeme.url && m.url !== prevMeme.url);
+      const nextQueue = [activeMeme, ...filtered];
+      memeQueueRef.current = nextQueue;
+      setMemeQueue(nextQueue);
     }
 
+    // Trigger smooth reel rewind animation once React commits prevMeme at index 0
+    stackRef.current?.triggerRevert?.();
     setImageFailed(false);
+    memeRef.current = prevMeme;
     setMeme(prevMeme);
+    historyIndexRef.current = targetIdx;
     setHistoryIndex(targetIdx);
 
-    // Trigger smooth reel rewind animation on the front card
-    stackRef.current?.triggerRevert?.();
+    const cachedDims = memeDimensionCache.get(prevMeme.url);
+    if (cachedDims) {
+      setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
+    }
 
     // Subtle native haptic tick
     try {
@@ -1979,28 +2319,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         navigator.vibrate([12, 24, 12]);
       }
     } catch {}
-  }, [meme, memeHistory, historyIndex]);
-
-  const handleTopNegativeSpaceTap = (e: React.MouseEvent) => {
-    const now = Date.now();
-    if (now - lastTopSpaceTapRef.current < 400) {
-      lastTopSpaceTapRef.current = 0;
-      triggerRevertPreviousMeme();
-    } else {
-      lastTopSpaceTapRef.current = now;
-    }
-  };
-
-  const handleTopNegativeSpaceTouch = (e: React.TouchEvent) => {
-    if (e.touches && e.touches.length > 1) return;
-    const now = Date.now();
-    if (now - lastTopSpaceTapRef.current < 400) {
-      lastTopSpaceTapRef.current = 0;
-      triggerRevertPreviousMeme();
-    } else {
-      lastTopSpaceTapRef.current = now;
-    }
-  };
+  }, []);
 
   const swipeToPrevious = useCallback(() => {
     triggerRevertPreviousMeme();
@@ -2139,7 +2458,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       const [nextMeme, ...remainingQueue] = currentQueue;
       memeQueueRef.current = remainingQueue;
       setImageFailed(false);
+      memeRef.current = nextMeme;
       setMeme(nextMeme);
+      const cachedDims = memeDimensionCache.get(nextMeme.url);
+      if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
       setMemeQueue(remainingQueue);
       addToSeenMemes(nextMeme.url, nextMeme.id);
       persistSeenMemes();
@@ -2151,8 +2473,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       localStorage.setItem('total_memes_viewed', nextViewed.toString());
       localStorage.setItem('total_memes_fetched', Math.max(totalMemesFetched, nextViewed).toString());
 
-      setMemeHistory((prev) => [...prev.slice(-14), nextMeme]);
-      setHistoryIndex(-1);
+      advanceHistoryWithMeme(nextMeme);
 
       if (nextMeme.id) {
         trackEvent(nextMeme.id, 'view');
@@ -2182,8 +2503,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
     try {
       const nextViewed = totalMemesViewed + 1;
-      // Fetch Card 1 fast so user transitions instantly to viewing
-      const finalMeme = await fetchValidMeme(nextViewed);
+      const baseSeed = nextViewed + fetchSeedCursorRef.current + getCryptoRandomInt(997);
+      fetchSeedCursorRef.current = baseSeed + 3;
+      // Fetch Card 1 fast from curated D1/R2 collection so user transitions immediately to viewing
+      const finalMeme = await fetchValidMeme(baseSeed, 35, true);
 
       clearInterval(interval);
       setLoadProgress(100);
@@ -2194,7 +2517,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         addToSeenMemes(finalMeme.url, finalMeme.id);
         persistSeenMemes();
         setImageFailed(false);
+        memeRef.current = finalMeme;
         setMeme(finalMeme);
+        const cachedDims = memeDimensionCache.get(finalMeme.url);
+        if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
         setScreen('viewing');
         setTotalMemesViewed(nextViewed);
         setTotalMemesFetched(nextViewed);
@@ -2204,46 +2530,18 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         // Reset stack consumption tracker for the newly initialized stack
         stackBatchTotalRef.current = STACK_BATCH_SIZE;
         stackBatchViewedRef.current = 1;
-        fetchSeedCursorRef.current = Math.max(fetchSeedCursorRef.current, nextViewed + 3);
 
         // Add to history
-        setMemeHistory(prev => [...prev.slice(-14), finalMeme]);
-        setHistoryIndex(-1);
+        advanceHistoryWithMeme(finalMeme);
 
         // Track the view event
         if (finalMeme.id) {
           trackEvent(finalMeme.id, 'view');
         }
 
-        // In background, stream the initial 4-card stack and fill the full 12-meme rolling FIFO buffer
-        (async () => {
-          const restResults = await Promise.all([
-            fetchValidMeme(nextViewed + 1)
-              .then((m) => {
-                enqueueMemeToFifo(m);
-                return m;
-              })
-              .catch(() => null),
-            fetchValidMeme(nextViewed + 2)
-              .then((m) => {
-                enqueueMemeToFifo(m);
-                return m;
-              })
-              .catch(() => null),
-            fetchValidMeme(nextViewed + 3)
-              .then((m) => {
-                enqueueMemeToFifo(m);
-                return m;
-              })
-              .catch(() => null),
-          ]);
-          const initialCount = restResults.filter((m): m is Meme => m !== null).length;
-          if (initialCount > 0) {
-            setTotalMemesFetched(nextViewed + initialCount);
-            localStorage.setItem('total_memes_fetched', (nextViewed + initialCount).toString());
-          }
-          void fillPipeline(memeQueueRef.current.length, nextViewed + initialCount);
-        })();
+        // Background FIFO pipeline fills the rolling buffer in a single coordinated 3-wide runner
+        // (avoids colliding with the screen==='viewing' auto-fill effect and halving D1 reads on launch)
+        void fillPipeline(memeQueueRef.current.length, baseSeed + 1);
       }, 150);
     } catch (error) {
       clearInterval(interval);
@@ -2265,18 +2563,18 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     initPushNotifications(
       (data) => {
         if (data?.screen === 'favorites') {
-          setActiveTab('favorites');
+          navigateToTab('favorites');
         } else if (data?.screen === 'boards') {
-          setActiveTab('boards');
+          navigateToTab('boards');
         } else if (data?.screen === 'settings') {
-          setActiveTab('settings');
+          navigateToTab('settings');
         } else if (data?.screen === 'store' || data?.screen === 'pro' || data?.screen === 'premium') {
           openStoreRef.current();
         } else if (data?.screen === 'drop' || data?.action === 'drop') {
-          setActiveTab('home');
+          navigateToTab('home');
           void fetchMemeRef.current();
         } else if (data?.screen === 'home') {
-          setActiveTab('home');
+          navigateToTab('home');
         }
       },
       (notification) => {
@@ -2299,6 +2597,25 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     setShareTargetMeme(item);
   };
 
+  const dispatchAndroidShare = async (item: Meme, displayTitle: string, shareMessage: string, targetPackage: string) => {
+    const androidBridge = window.MemeCapsuleAndroid;
+    if (!androidBridge) return false;
+    const brandedDataUrl = await composeBrandedMemeDataUrl(item.url);
+    const fileBase = safeFileName(displayTitle);
+    if (brandedDataUrl && androidBridge.shareBrandedImageToApp) {
+      androidBridge.shareBrandedImageToApp(brandedDataUrl, fileBase, shareMessage, targetPackage);
+    } else if (androidBridge.shareImageToApp) {
+      androidBridge.shareImageToApp(brandedDataUrl || item.url, fileBase, shareMessage, targetPackage);
+    } else {
+      androidBridge.shareImage(brandedDataUrl || item.url, fileBase, shareMessage);
+    }
+    if (item.id) {
+      trackEvent(item.id, 'share');
+    }
+    setShareTargetMeme(null);
+    return true;
+  };
+
   const executeNativeShare = async (item: Meme, customShareMessage?: string) => {
     persistActiveSession(true);
     const displayTitle = item.source === 'Reddit' ? item.title : 'Meme Capsule Drop';
@@ -2306,16 +2623,34 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
     if (window.MemeCapsuleAndroid) {
       showToast('PREPARING SHARE...', 'secondary');
-      if (window.MemeCapsuleAndroid.shareImageToApp) {
-        window.MemeCapsuleAndroid.shareImageToApp(item.url, safeFileName(displayTitle), shareMessage, '');
-      } else {
-        window.MemeCapsuleAndroid.shareImage(item.url, safeFileName(displayTitle), shareMessage);
-      }
-      if (item.id) {
-        trackEvent(item.id, 'share');
-      }
-      setShareTargetMeme(null);
+      await dispatchAndroidShare(item, displayTitle, shareMessage, '');
       return;
+    }
+
+    const brandedDataUrl = await composeBrandedMemeDataUrl(item.url);
+    const shareFile = brandedDataUrl ? dataUrlToShareFile(brandedDataUrl, safeFileName(displayTitle)) : null;
+
+    if (shareFile && typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        const canShareFiles = !navigator.canShare || navigator.canShare({ files: [shareFile] });
+        if (canShareFiles) {
+          await navigator.share({
+            title: displayTitle,
+            text: shareMessage,
+            files: [shareFile],
+          });
+          showToast('SHARED SUCCESSFULLY!', 'success');
+          trackEvent(item.id || item.url, 'share');
+          setShareTargetMeme(null);
+          return;
+        }
+      } catch (fileShareErr) {
+        // Ignore user cancel vs unsupported file share; fall through to standard share
+        if ((fileShareErr as Error)?.name === 'AbortError') {
+          setShareTargetMeme(null);
+          return;
+        }
+      }
     }
 
     try {
@@ -2352,15 +2687,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
     if (window.MemeCapsuleAndroid) {
       showToast(`SHARING TO ${appName.toUpperCase()}...`, 'secondary');
-      if (window.MemeCapsuleAndroid.shareImageToApp) {
-        window.MemeCapsuleAndroid.shareImageToApp(item.url, safeFileName(displayTitle), shareMessage, targetPackage);
-      } else {
-        window.MemeCapsuleAndroid.shareImage(item.url, safeFileName(displayTitle), shareMessage);
-      }
-      if (item.id) {
-        trackEvent(item.id, 'share');
-      }
-      setShareTargetMeme(null);
+      await dispatchAndroidShare(item, displayTitle, shareMessage, targetPackage);
       return;
     }
 
@@ -2398,6 +2725,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
     // Vault limit for free users
     if (!exists && !isPro && favorites.length >= FREE_VAULT_LIMIT) {
+      showLimitCountdownWarning(0, true, 'vault');
       showToast('VAULT FULL! REMOVE A MEME TO SAVE ANOTHER.', 'tertiary');
       return;
     }
@@ -2406,6 +2734,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     setFavorites(updated);
     localStorage.setItem('meme_favorites', JSON.stringify(updated));
     showToast(exists ? 'REMOVED FROM VAULT' : 'SECURED IN VAULT!', exists ? 'tertiary' : 'success');
+
+    if (!exists && !isPro && updated.length >= PIN_WARNING_THRESHOLD && updated.length < FREE_VAULT_LIMIT) {
+      showLimitCountdownWarning(FREE_VAULT_LIMIT - updated.length, false, 'vault');
+    }
   };
 
   const handleCardDismiss = useCallback((decision: DismissDecision, dismissedMeme: Meme) => {
@@ -2437,7 +2769,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       const [nextMeme, ...remainingQueue] = activeQueue;
       memeQueueRef.current = remainingQueue;
       setImageFailed(false);
+      memeRef.current = nextMeme;
       setMeme(nextMeme);
+      const cachedDims = memeDimensionCache.get(nextMeme.url);
+      if (cachedDims) setCanvasDimensions(computeCanvasDimensions(cachedDims.width, cachedDims.height));
       setMemeQueue(remainingQueue);
       addToSeenMemes(nextMeme.url, nextMeme.id);
       persistSeenMemes();
@@ -2448,8 +2783,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       localStorage.setItem('total_memes_viewed', nextViewed.toString());
       localStorage.setItem('total_memes_fetched', Math.max(totalMemesFetched, nextViewed).toString());
 
-      setMemeHistory((prev) => [...prev.slice(-14), nextMeme]);
-      setHistoryIndex(-1);
+      advanceHistoryWithMeme(nextMeme);
 
       if (nextMeme.id) trackEvent(nextMeme.id, 'view');
 
@@ -2472,6 +2806,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     toggleFavorite,
     addToSeenMemes,
     persistSeenMemes,
+    advanceHistoryWithMeme,
   ]);
 
   const requestBoardCreation = () => {
@@ -2493,11 +2828,19 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     const raw = customTitle || boardTitle;
     const title = raw.trim() || `CHAOS BOARD ${moodBoards.length + 1}`;
     const colors: MoodBoard['color'][] = ['primary', 'secondary', 'tertiary'];
+
+    const memeToPin = pendingBoardPinMeme;
+    const currentUniquePinnedUrls = new Set(moodBoards.flatMap((b) => b.memeUrls));
+    const alreadyPinned = memeToPin ? currentUniquePinnedUrls.has(memeToPin.url) : false;
+    const canAutoPin =
+      Boolean(memeToPin) &&
+      (alreadyPinned || isPro || entitlements.unlimitedBoards || currentUniquePinnedUrls.size < FREE_PINNED_LIMIT);
+
     const board: MoodBoard = {
       id: `board-${Date.now()}`,
       title: title.toUpperCase(),
       color: customColor || colors[moodBoards.length % colors.length],
-      memeUrls: [],
+      memeUrls: canAutoPin && memeToPin ? [memeToPin.url] : [],
       createdAt: Date.now(),
     };
     const updated = [board, ...moodBoards];
@@ -2506,10 +2849,41 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     localStorage.setItem('meme_mood_boards', JSON.stringify(updated));
     setBoardTitle('');
     setIsBoardComposerOpen(false);
-    showToast(`BOARD "${board.title}" BUILT!`, 'success');
+    setPendingBoardPinMeme(null);
+
+    if (canAutoPin && memeToPin) {
+      setBoardPickerTargetMeme(null);
+      setPinnedMemes((prev) => {
+        if (prev.some((p) => p.url === memeToPin.url)) return prev;
+        const nextPins = [{ ...memeToPin, savedAt: Date.now() }, ...prev];
+        localStorage.setItem('meme_pinboard', JSON.stringify(nextPins));
+        return nextPins;
+      });
+      const nextUniqueCount = alreadyPinned ? currentUniquePinnedUrls.size : currentUniquePinnedUrls.size + 1;
+      if (!alreadyPinned && !isPro && !entitlements.unlimitedBoards && nextUniqueCount >= PIN_WARNING_THRESHOLD && nextUniqueCount < FREE_PINNED_LIMIT) {
+        showLimitCountdownWarning(FREE_PINNED_LIMIT - nextUniqueCount, false, 'boards');
+      }
+      showToast(`BOARD "${board.title}" BUILT & MEME PINNED!`, 'success');
+    } else if (memeToPin && !canAutoPin) {
+      setBoardPickerTargetMeme(null);
+      showLimitCountdownWarning(0, true, 'boards');
+      showToast(`BOARD "${board.title}" BUILT!`, 'success');
+    } else {
+      showToast(`BOARD "${board.title}" BUILT!`, 'success');
+    }
   };
 
   const toggleMemeOnBoard = (boardId: string, item: Meme) => {
+    const targetBoard = moodBoards.find((b) => b.id === boardId);
+    const isCurrentlyOnBoard = targetBoard ? targetBoard.memeUrls.includes(item.url) : false;
+    const currentUniquePinnedUrls = new Set(moodBoards.flatMap((b) => b.memeUrls));
+    const alreadyPinnedElsewhere = currentUniquePinnedUrls.has(item.url);
+
+    if (!isCurrentlyOnBoard && !alreadyPinnedElsewhere && !isPro && !entitlements.unlimitedBoards && currentUniquePinnedUrls.size >= FREE_PINNED_LIMIT) {
+      showLimitCountdownWarning(0, true, 'boards');
+      return;
+    }
+
     let isNowPinned = false;
     let targetBoardTitle = '';
 
@@ -2545,6 +2919,13 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       localStorage.setItem('meme_pinboard', JSON.stringify(nextPins));
       return nextPins;
     });
+
+    if (isNowPinned && !alreadyPinnedElsewhere && !isPro && !entitlements.unlimitedBoards) {
+      const nextUniqueCount = new Set(updatedBoards.flatMap((b) => b.memeUrls)).size;
+      if (nextUniqueCount >= PIN_WARNING_THRESHOLD && nextUniqueCount < FREE_PINNED_LIMIT) {
+        showLimitCountdownWarning(FREE_PINNED_LIMIT - nextUniqueCount, false, 'boards');
+      }
+    }
 
     showToast(
       isNowPinned ? `PINNED TO "${targetBoardTitle || 'BOARD'}"!` : `REMOVED FROM "${targetBoardTitle || 'BOARD'}"`,
@@ -2676,9 +3057,15 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     }
 
     try {
-      const response = await fetch(item.url);
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
+      let blob: Blob | null = null;
+      if (Capacitor.isNativePlatform()) {
+        blob = await fetchNativeImageBlob(item.url);
+      }
+      if (!blob) {
+        const response = await fetch(item.url);
+        if (!response.ok) throw new Error('Download failed');
+        blob = await response.blob();
+      }
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -2760,8 +3147,154 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
     return '🌱 FRESH';
   };
 
+  // Unified element-by-element Android hardware Back button handler
+  const handleAndroidBackRef = useRef<() => boolean>(() => false);
+  handleAndroidBackRef.current = () => {
+    if (pinLimitWarning) {
+      setPinLimitWarning(null);
+      return true;
+    }
+    if (isPolicyModalOpen) {
+      setIsPolicyModalOpen(false);
+      return true;
+    }
+    if (isDobModalOpen || isConsentModalOpen) {
+      return false;
+    }
+    if (isDebugInspectorOpen) {
+      setIsDebugInspectorOpen(false);
+      return true;
+    }
+    if (isAddEmojiModalOpen) {
+      setIsAddEmojiModalOpen(false);
+      return true;
+    }
+    if (isReportModalOpen) {
+      setIsReportModalOpen(false);
+      setReportTargetMeme(null);
+      return true;
+    }
+    if (isRedditInfoOpen) {
+      setIsRedditInfoOpen(false);
+      setRedditInfoMeme(null);
+      return true;
+    }
+    if (unpinTargetMeme) {
+      setUnpinTargetMeme(null);
+      return true;
+    }
+    if (isBoardComposerOpen) {
+      setIsBoardComposerOpen(false);
+      if (pendingBoardPinMeme) {
+        setShowBoardPicker(true);
+      }
+      return true;
+    }
+    if (isBoardLimitModalOpen) {
+      setIsBoardLimitModalOpen(false);
+      if (pendingBoardPinMeme) {
+        setShowBoardPicker(true);
+      }
+      return true;
+    }
+    if (showBoardPicker) {
+      setShowBoardPicker(false);
+      setBoardPickerTargetMeme(null);
+      setPendingBoardPinMeme(null);
+      return true;
+    }
+    if (isRatingModalOpen) {
+      handleDeferRating();
+      return true;
+    }
+    if (isOnboardingOpen) {
+      setIsOnboardingOpen(false);
+      localStorage.setItem('has_seen_onboarding', 'true');
+      const savedDob = localStorage.getItem('meme_capsule_user_dob');
+      if (!savedDob) setIsDobModalOpen(true);
+      return true;
+    }
+    if (shareTargetMeme) {
+      setShareTargetMeme(null);
+      return true;
+    }
+    if (isStoreOpen) {
+      if (window.__memeCapsuleStoreBack?.()) {
+        return true;
+      }
+      closeStore();
+      return true;
+    }
+    if (vaultLightboxIndex !== null) {
+      if (window.__memeCapsuleVaultPreviewBack?.()) {
+        return true;
+      }
+      setVaultLightboxIndex(null);
+      return true;
+    }
+    if (activeTab === 'home') {
+      if (showMoreMenu) {
+        setShowMoreMenu(false);
+        return true;
+      }
+      if (showReactionPicker) {
+        setShowReactionPicker(false);
+        return true;
+      }
+      if (screen !== 'waiting') {
+        if (meme) {
+          setMemeQueue((prev) => [meme, ...prev.filter((m) => m.url !== meme.url)].slice(0, PIPELINE_TARGET_SIZE));
+        }
+        sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+        localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+        localStorage.removeItem(SHARE_HANDOFF_STORAGE_KEY);
+        setScreen('waiting');
+        setMeme(null);
+        setIsMultiDropView(false);
+        return true;
+      }
+      return false;
+    }
+    if (activeTab === 'favorites') {
+      if (vaultSelectMode) {
+        setVaultSelectMode(false);
+        setVaultSelectedUrls(new Set());
+        return true;
+      }
+      if (searchFavQuery.trim().length > 0) {
+        setSearchFavQuery('');
+        return true;
+      }
+      const prevTab = tabHistoryRef.current.pop();
+      setActiveTab(prevTab || 'home');
+      return true;
+    }
+    if (activeTab === 'boards') {
+      const prevTab = tabHistoryRef.current.pop();
+      setActiveTab(prevTab || 'home');
+      return true;
+    }
+    if (activeTab === 'settings') {
+      if (confirmWipeMode !== 'none') {
+        setConfirmWipeMode('none');
+        return true;
+      }
+      const prevTab = tabHistoryRef.current.pop();
+      setActiveTab(prevTab || 'home');
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    window.__memeCapsuleHandleBack = () => handleAndroidBackRef.current();
+    return () => {
+      delete window.__memeCapsuleHandleBack;
+    };
+  }, []);
+
   return (
-    <div data-theme={activeTheme} className="app-container dark min-h-screen flex flex-col font-body-md overflow-x-hidden select-none bg-background text-on-background">
+    <div data-theme={activeTheme} className="app-container dark min-h-[100dvh] flex flex-col font-body-md overflow-x-hidden select-none bg-background text-on-background">
       {toastText && (
         <div
           role="status"
@@ -2772,6 +3305,43 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
           } transition-all animate-bounce`}
         >
           {toastText}
+        </div>
+      )}
+
+      {/* Small Mood Board / Vault Limit Countdown Warning Popup */}
+      {pinLimitWarning && (
+        <div
+          role="alert"
+          className={`fixed bottom-[calc(86px+max(env(safe-area-inset-bottom,0px),16px))] left-1/2 -translate-x-1/2 z-[1150] w-[calc(100%-24px)] max-w-[380px] border-[3px] px-3.5 py-2.5 shadow-[4px_4px_0px_#000] flex items-center justify-between gap-2.5 select-none animate-in slide-in-from-bottom-3 duration-150 ${
+            pinLimitWarning.reached
+              ? 'bg-[#2a0e1a] border-[#FF2A85] text-white'
+              : 'bg-[#231e12] border-[#f4c300] text-white'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`px-2 py-0.5 border border-black font-mono font-extrabold text-[11px] uppercase shrink-0 shadow-[1.5px_1.5px_0px_#000] ${
+                pinLimitWarning.reached
+                  ? 'bg-[#FF2A85] text-black'
+                  : 'bg-[#f4c300] text-black'
+              }`}
+            >
+              {pinLimitWarning.reached ? 'LIMIT HIT' : `${pinLimitWarning.remaining} LEFT`}
+            </span>
+            <p className="font-label-md text-[11px] sm:text-[12px] uppercase leading-snug text-white">
+              {pinLimitWarning.reached
+                ? `${pinLimitWarning.context === 'boards' ? 'Mood board' : 'Vault'} limit reached! Remove a meme or unlock unlimited.`
+                : `Warning: Only ${pinLimitWarning.remaining} ${pinLimitWarning.remaining === 1 ? 'meme' : 'memes'} left before ${pinLimitWarning.context === 'boards' ? 'mood board' : 'vault'} limit will be hit.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPinLimitWarning(null)}
+            className="w-6 h-6 flex items-center justify-center border border-outline/60 bg-black/50 text-white hover:text-[#f4c300] text-[12px] font-bold shrink-0 cursor-pointer"
+            aria-label="Dismiss limit warning"
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -2853,7 +3423,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       {/* Create Mood Board Modal */}
       <CreateBoardModal
         isOpen={isBoardComposerOpen}
-        onClose={() => setIsBoardComposerOpen(false)}
+        onClose={() => {
+          setIsBoardComposerOpen(false);
+          setPendingBoardPinMeme(null);
+        }}
         onCreateBoard={(title, color) => createMoodBoard(title, color)}
       />
 
@@ -2861,7 +3434,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       {isBoardLimitModalOpen && (
         <div
           className="fixed inset-0 z-[1050] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
-          onClick={() => setIsBoardLimitModalOpen(false)}
+          onClick={() => {
+            setIsBoardLimitModalOpen(false);
+            setPendingBoardPinMeme(null);
+          }}
         >
           <div
             className="w-full max-w-[420px] bg-surface-container border-[4px] border-secondary-container shadow-[8px_8px_0px_#000] p-5 flex flex-col gap-4 animate-in zoom-in-95 duration-150"
@@ -2879,7 +3455,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
               </div>
               <button
                 type="button"
-                onClick={() => setIsBoardLimitModalOpen(false)}
+                onClick={() => {
+                  setIsBoardLimitModalOpen(false);
+                  setPendingBoardPinMeme(null);
+                }}
                 className="w-8 h-8 flex items-center justify-center bg-surface-container-high border-2 border-black text-white hover:bg-surface-container font-bold cursor-pointer active:scale-95 transition-all"
                 title="Close"
               >
@@ -2916,6 +3495,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                 type="button"
                 onClick={() => {
                   setIsBoardLimitModalOpen(false);
+                  setPendingBoardPinMeme(null);
                   openStore({ focus: PRODUCTS.UNLIMITED_BOARDS });
                 }}
                 className="w-full py-2.5 px-4 bg-[#f4c300] text-black font-label-xl text-[12px] uppercase font-bold border-[2px] border-black shadow-[3px_3px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none hover:brightness-110 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
@@ -2925,7 +3505,10 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
               <button
                 type="button"
-                onClick={() => setIsBoardLimitModalOpen(false)}
+                onClick={() => {
+                  setIsBoardLimitModalOpen(false);
+                  setPendingBoardPinMeme(null);
+                }}
                 className="py-1 text-center font-label-md text-[11px] text-outline hover:text-white uppercase cursor-pointer"
               >
                 MAYBE LATER
@@ -2947,6 +3530,8 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
               onClick={(e) => {
                 e.stopPropagation();
                 setShowBoardPicker(false);
+                setBoardPickerTargetMeme(null);
+                setPendingBoardPinMeme(null);
               }}
             />
 
@@ -2960,7 +3545,11 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
               {/* Neo-Brutalist Drag Handle Bar */}
               <div
                 className="w-full flex justify-center pt-2.5 pb-1 cursor-pointer"
-                onClick={() => setShowBoardPicker(false)}
+                onClick={() => {
+                  setShowBoardPicker(false);
+                  setBoardPickerTargetMeme(null);
+                  setPendingBoardPinMeme(null);
+                }}
               >
                 <div className="w-14 h-1.5 bg-secondary-container border border-black shadow-[1px_1px_0px_#000]" />
               </div>
@@ -2978,6 +3567,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
+                      setPendingBoardPinMeme(pinTarget);
                       setShowBoardPicker(false);
                       requestBoardCreation();
                     }}
@@ -2988,7 +3578,11 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowBoardPicker(false)}
+                    onClick={() => {
+                      setShowBoardPicker(false);
+                      setBoardPickerTargetMeme(null);
+                      setPendingBoardPinMeme(null);
+                    }}
                     className="w-7 h-7 flex items-center justify-center bg-surface-container-high text-white border-2 border-black font-bold font-mono text-[14px] shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
                     aria-label="Close"
                   >
@@ -3035,6 +3629,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        setPendingBoardPinMeme(pinTarget);
                         setShowBoardPicker(false);
                         requestBoardCreation();
                       }}
@@ -3134,70 +3729,82 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
       {/* Top Header — Persistent across Home waiting, Gallery, Boards, and Settings */}
       {((activeTab === 'home' && screen === 'waiting') || activeTab === 'favorites' || activeTab === 'boards' || activeTab === 'settings') && (
         <header
-          className="bg-background flex flex-col justify-center items-start w-full px-md py-sm gap-xs sticky top-0 z-40 border-b-[3px] border-outline shadow-[4px_4px_0px_0px_var(--color-secondary-container)] animate-in fade-in duration-200"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)' }}
+          className="bg-background flex flex-col justify-center items-start w-full px-md gap-xs sticky top-0 z-40 border-b-[3px] border-outline shadow-[4px_4px_0px_0px_var(--color-secondary-container)] animate-in fade-in duration-200"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 4px)', paddingBottom: '8px' }}
         >
-          <div className="flex items-center justify-between w-full max-w-[1200px] mx-auto">
-            {/* Left Slot: Neo-Brutalist Settings Button (or Back to Home if on Settings) */}
+          <div className="flex items-center justify-between w-full max-w-[1200px] mx-auto min-h-[38px]">
+            {/* Left Slot: Neo-Brutalist Settings Button (hidden on Meme Vault) */}
             <div className="w-[84px] flex items-center justify-start shrink-0">
-              <button
-                type="button"
-                onClick={() => (activeTab === 'settings' ? setActiveTab('home') : setActiveTab('settings'))}
-                className="w-[38px] h-[38px] flex items-center justify-center cursor-pointer select-none transition-all duration-100 active:translate-x-[1px] active:translate-y-[1px] active:!shadow-none"
-                style={{
-                  backgroundColor: '#1c1c1e',
-                  border: '2px solid #000000',
-                  boxShadow: '2.5px 2.5px 0px #000000',
-                  touchAction: 'manipulation',
-                }}
-                title={activeTab === 'settings' ? 'Back to Home' : 'Open App Settings'}
-                aria-label={activeTab === 'settings' ? 'Back to Home' : 'Open App Settings'}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#C084FC"
-                  strokeWidth="2.4"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
+              {activeTab !== 'favorites' && (
+                <button
+                  type="button"
+                  onClick={() => (activeTab === 'settings' ? navigateToTab('home') : navigateToTab('settings'))}
+                  className="w-[38px] h-[38px] flex items-center justify-center cursor-pointer select-none transition-all duration-100 active:translate-x-[1px] active:translate-y-[1px] active:!shadow-none"
+                  style={{
+                    backgroundColor: '#1c1c1e',
+                    border: '2px solid #000000',
+                    boxShadow: '2.5px 2.5px 0px #000000',
+                    touchAction: 'manipulation',
+                  }}
+                  title={activeTab === 'settings' ? 'Back to Home' : 'Open App Settings'}
+                  aria-label={activeTab === 'settings' ? 'Back to Home' : 'Open App Settings'}
                 >
-                  <circle cx="12" cy="12" r="3.2" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                </svg>
-              </button>
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#C084FC"
+                    strokeWidth="2.4"
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                  >
+                    <circle cx="12" cy="12" r="3.2" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              )}
             </div>
 
-            {/* Center Slot: Simple, Clean Title */}
+            {/* Center Slot: Dynamic Header Title per Active Tab */}
             <h1
-              onClick={() => { setActiveTab('home'); setScreen('waiting'); setMeme(null); }}
+              onClick={() => { navigateToTab('home'); setScreen('waiting'); setMeme(null); }}
               className="font-headline-lg-mobile text-[22px] sm:text-[26px] md:text-[30px] font-bold text-white tracking-wider leading-none uppercase text-center cursor-pointer flex-1 mx-2 truncate hover:text-primary transition-colors"
               style={{ textShadow: 'none', WebkitTextStroke: '0px' }}
             >
-              MEME CAPSULE
+              {activeTab === 'favorites'
+                ? 'MEME VAULT'
+                : activeTab === 'boards'
+                ? 'MOOD BOARDS'
+                : activeTab === 'settings'
+                ? 'APP SETTINGS'
+                : 'MEME CAPSULE'}
             </h1>
 
-            {/* Right Slot: Store Button */}
+            {/* Right Slot: Store Button (hidden on Meme Vault) */}
             <div className="w-[84px] flex items-center justify-end shrink-0">
-              <button
-                type="button"
-                onClick={() => openStore()}
-                className="px-2.5 py-1.5 bg-[#f4c300] hover:bg-[#ffe399] text-black border-[2px] border-black font-label-xl text-[11px] uppercase font-bold shadow-[2px_2px_0_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1 cursor-pointer"
-                title="Open Capsule Store"
-              >
-                <span>STORE</span>
-              </button>
+              {activeTab !== 'favorites' && (
+                <button
+                  type="button"
+                  onClick={() => openStore()}
+                  className="px-2.5 py-1.5 bg-[#f4c300] hover:bg-[#ffe399] text-black border-[2px] border-black font-label-xl text-[11px] uppercase font-bold shadow-[2px_2px_0_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1 cursor-pointer"
+                  title="Open Capsule Store"
+                >
+                  <span>STORE</span>
+                </button>
+              )}
             </div>
           </div>
         </header>
       )}
 
-      <main className={`flex-grow flex flex-col items-center w-full max-w-[1200px] mx-auto px-sm ${
+      <main className={`flex-grow flex flex-col items-center w-full max-w-[1200px] mx-auto px-2.5 sm:px-4 ${
         ((activeTab === 'home' && screen === 'waiting') || activeTab === 'favorites' || activeTab === 'boards' || activeTab === 'settings')
-          ? 'pt-2'
-          : 'pt-[max(env(safe-area-inset-top),16px)]'
-      } py-2 gap-2 pb-[calc(88px+max(env(safe-area-inset-bottom,0px),16px))]`}>
+          ? 'pt-2 pb-1 gap-2'
+          : activeTab === 'home' && screen === 'viewing'
+          ? 'pt-[env(safe-area-inset-top,0px)] gap-0'
+          : 'pt-[max(env(safe-area-inset-top),16px)] py-2 gap-2'
+      } pb-[calc(86px+max(env(safe-area-inset-bottom,0px),12px))]`}>
         {activeTab === 'home' && (
           <div className="w-full flex flex-col items-center justify-center flex-grow">
             {screen === 'waiting' && (
@@ -3266,22 +3873,18 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
             )}
 
             {screen === 'viewing' && meme && (
-              <section
-                className="w-full flex flex-col items-center justify-center flex-grow gap-2 mt-1"
-                onDoubleClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (!target.closest('button') && !target.closest('input')) {
+              <section className="w-full flex flex-col items-center justify-between flex-grow gap-0 mt-0">
+                {/* Secret Easter Egg: Full-width invisible hit area spanning the black negative space strictly above meme canvas to rewind previously viewed meme */}
+                <button
+                  type="button"
+                  data-testid="top-negative-space-rewind"
+                  onClick={(e) => {
+                    e.stopPropagation();
                     triggerRevertPreviousMeme();
-                  }
-                }}
-              >
-                {/* Secret Easter Egg: Invisible hit area in negative space above meme canvas to rewind previously viewed meme */}
-                <div
-                  className="w-full max-w-[500px] h-8 sm:h-12 flex items-center justify-center select-none cursor-default touch-manipulation -mb-2"
-                  onClick={handleTopNegativeSpaceTap}
-                  onDoubleClick={triggerRevertPreviousMeme}
-                  onTouchEnd={handleTopNegativeSpaceTouch}
+                  }}
+                  tabIndex={-1}
                   aria-hidden="true"
+                  className="w-full flex-1 min-h-[48px] bg-transparent border-0 p-0 m-0 flex items-center justify-center select-none cursor-default touch-manipulation outline-none focus:outline-none [-webkit-tap-highlight-color:transparent]"
                 />
 
                 {/* 4-Card Stacked Deck Interactive Container */}
@@ -3803,12 +4406,14 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                           setShowMoreMenu(false);
                           setShowReactionPicker(false);
                           triggerCtaEffect('pin', '#FACC15', e);
+                          setBoardPickerTargetMeme(meme);
                           setShowBoardPicker(true);
                         }}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           setShowMoreMenu(false);
                           setShowReactionPicker(false);
+                          setBoardPickerTargetMeme(meme);
                           setShowBoardPicker(true);
                         }}
                         className="mc-cta-btn h-[54px] flex flex-col items-center justify-center gap-1 relative"
@@ -3990,6 +4595,9 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                       </button>
                     </div>
                   )}
+
+                {/* Balanced bottom spacer so MemeStack + CTA row remain vertically centered while top hit area spans all upper negative space */}
+                <div className="w-full flex-1 min-h-[12px] pointer-events-none select-none" aria-hidden="true" />
               </section>
             )}
           </div>
@@ -4053,43 +4661,63 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
             if (vaultSelectedUrls.size === 0) return;
             const selected = favorites.filter((f) => vaultSelectedUrls.has(f.url));
             if (moodBoards.length === 0) {
-              setActiveTab('boards');
+              navigateToTab('boards');
               showToast('CREATE A BOARD FIRST!', 'tertiary');
               return;
             }
             const targetBoard = moodBoards.find((b) => b.id === selectedBoardId) || moodBoards[0];
-            const newUrls = Array.from(new Set([...targetBoard.memeUrls, ...selected.map((s) => s.url)]));
+            const currentUniquePinnedUrls = new Set(moodBoards.flatMap((b) => b.memeUrls));
+            let memesToPin = selected;
+
+            if (!isPro && !entitlements.unlimitedBoards) {
+              const newItems = selected.filter((s) => !currentUniquePinnedUrls.has(s.url));
+              const availableSlots = Math.max(0, FREE_PINNED_LIMIT - currentUniquePinnedUrls.size);
+              if (newItems.length > 0 && availableSlots === 0) {
+                showLimitCountdownWarning(0, true, 'boards');
+                return;
+              }
+              const allowedNewUrls = new Set(newItems.slice(0, availableSlots).map((s) => s.url));
+              memesToPin = selected.filter((s) => currentUniquePinnedUrls.has(s.url) || allowedNewUrls.has(s.url));
+            }
+
+            const newUrls = Array.from(new Set([...targetBoard.memeUrls, ...memesToPin.map((s) => s.url)]));
             const updatedBoards = moodBoards.map((b) =>
               b.id === targetBoard.id ? { ...b, memeUrls: newUrls } : b
             );
             setMoodBoards(updatedBoards);
             localStorage.setItem('meme_mood_boards', JSON.stringify(updatedBoards));
+
+            setPinnedMemes((prev) => {
+              const existingUrls = new Set(prev.map((p) => p.url));
+              const additions = memesToPin
+                .filter((m) => !existingUrls.has(m.url))
+                .map((m) => ({ ...m, savedAt: Date.now() }));
+              if (additions.length === 0) return prev;
+              const nextPins = [...additions, ...prev];
+              localStorage.setItem('meme_pinboard', JSON.stringify(nextPins));
+              return nextPins;
+            });
+
+            if (!isPro && !entitlements.unlimitedBoards) {
+              const nextUniqueCount = new Set(updatedBoards.flatMap((b) => b.memeUrls)).size;
+              if (nextUniqueCount >= FREE_PINNED_LIMIT && selected.length > memesToPin.length) {
+                showLimitCountdownWarning(0, true, 'boards');
+              } else if (nextUniqueCount >= PIN_WARNING_THRESHOLD && nextUniqueCount < FREE_PINNED_LIMIT) {
+                showLimitCountdownWarning(FREE_PINNED_LIMIT - nextUniqueCount, false, 'boards');
+              }
+            }
+
             setVaultSelectMode(false);
             setVaultSelectedUrls(new Set());
-            showToast(`PINNED ${selected.length} MEMES TO ${targetBoard.title}!`, 'success');
+            showToast(`PINNED ${memesToPin.length} MEMES TO ${targetBoard.title}!`, 'success');
           };
 
           return (
-            <section className="w-full max-w-[840px] flex flex-col gap-3 animate-in slide-in-from-bottom-6 duration-200 px-1 sm:px-2">
-              <div className="bg-surface-container border-[3px] border-tertiary shadow-[4px_4px_0px_0px_var(--color-primary-container)] p-3 sm:p-4 flex flex-col gap-3">
-                {/* Top Row: Title, Count Badge, Layout / Select controls */}
-                <div className="flex items-center justify-between border-b-[2px] border-outline/30 pb-2.5 gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[20px] leading-none">📁</span>
-                      <h2 className="font-headline-xl text-[28px] sm:text-[34px] text-tertiary tracking-tighter uppercase leading-none skew-x-[-3deg]">
-                        MEME VAULT
-                      </h2>
-                      <span className="font-mono text-[11px] px-2 py-0.5 bg-surface-container-high border border-outline/50 text-secondary-container font-bold">
-                        {favorites.length}{!isPro ? `/${FREE_VAULT_LIMIT}` : ''}
-                      </span>
-                    </div>
-                    <p className="font-label-md text-[10px] sm:text-[11px] text-outline uppercase tracking-wider mt-1">
-                      PHOTO GALLERY • {filteredFavorites.length} {filteredFavorites.length === 1 ? 'MEME' : 'MEMES'} SAVED
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
+            <section className="w-full max-w-[840px] flex-grow flex flex-col gap-3 animate-in slide-in-from-bottom-6 duration-200 px-0 sm:px-2">
+              <div className="bg-surface-container border-[3px] border-tertiary shadow-[4px_4px_0px_0px_var(--color-primary-container)] p-3 sm:p-4 flex-grow flex flex-col gap-3">
+                {/* Top Controls Row: Layout Switcher & Multi-Select */}
+                {favorites.length > 0 && (
+                  <div className="flex items-center justify-between border-b-[2px] border-outline/30 pb-2.5 gap-2">
                     {/* Column Switcher (2, 3, 4) */}
                     <div className="flex items-center bg-surface-container-low border border-outline/40">
                       {([2, 3, 4] as const).map((col) => (
@@ -4110,24 +4738,22 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                     </div>
 
                     {/* Multi-Select Toggle Button */}
-                    {favorites.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVaultSelectMode((prev) => !prev);
-                          setVaultSelectedUrls(new Set());
-                        }}
-                        className={`px-3 py-1 border-[2px] font-label-xl text-[12px] uppercase font-bold transition-all cursor-pointer ${
-                          vaultSelectMode
-                            ? 'bg-secondary-container text-on-secondary-container border-black shadow-[2px_2px_0px_0px_#000]'
-                            : 'bg-surface-container-high text-outline border-outline/40 hover:text-white'
-                        }`}
-                      >
-                        {vaultSelectMode ? 'CANCEL' : 'SELECT'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVaultSelectMode((prev) => !prev);
+                        setVaultSelectedUrls(new Set());
+                      }}
+                      className={`px-3 py-1 border-[2px] font-label-xl text-[12px] uppercase font-bold transition-all cursor-pointer ${
+                        vaultSelectMode
+                          ? 'bg-secondary-container text-on-secondary-container border-black shadow-[2px_2px_0px_0px_#000]'
+                          : 'bg-surface-container-high text-outline border-outline/40 hover:text-white'
+                      }`}
+                    >
+                      {vaultSelectMode ? 'CANCEL' : 'SELECT'}
+                    </button>
                   </div>
-                </div>
+                )}
 
                 {/* Search Bar & Category Filter Pills */}
                 {favorites.length > 0 && (
@@ -4237,7 +4863,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
                 {/* Empty Album State */}
                 {favorites.length === 0 ? (
-                  <div className="border-[3px] border-dashed border-outline/50 py-12 px-4 text-center flex flex-col items-center justify-center bg-surface-container-low gap-2.5 my-2">
+                  <div className="border-[3px] border-dashed border-outline/50 py-12 px-4 text-center flex flex-col items-center justify-center bg-surface-container-low gap-2.5 my-2 flex-grow">
                     <div className="p-4 bg-surface-container rounded-full border-2 border-outline/40 text-tertiary">
                       <Images size={42} strokeWidth={2} />
                     </div>
@@ -4247,14 +4873,14 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                     </p>
                     <button
                       type="button"
-                      onClick={() => setActiveTab('home')}
+                      onClick={() => navigateToTab('home')}
                       className="bg-primary text-on-primary border-[2px] border-background px-5 py-2 font-label-xl text-[14px] uppercase font-bold shadow-[3px_3px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all mt-2 cursor-pointer"
                     >
                       EXPLORE MEME FEED ▶
                     </button>
                   </div>
                 ) : filteredFavorites.length === 0 ? (
-                  <div className="border-[2px] border-dashed border-outline/40 py-10 px-4 text-center flex flex-col items-center justify-center bg-surface-container-low gap-2 my-2">
+                  <div className="border-[2px] border-dashed border-outline/40 py-10 px-4 text-center flex flex-col items-center justify-center bg-surface-container-low gap-2 my-2 flex-grow">
                     <Smile size={32} className="text-outline" />
                     <p className="font-label-xl text-[15px] text-white uppercase">NO MEMES FOUND</p>
                     <p className="font-label-md text-[11px] text-outline uppercase">Try adjusting your search query or filter pills.</p>
@@ -4269,9 +4895,9 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                 ) : (
                   /* Phone Gallery Grid */
                   <div
-                    className={`grid gap-1 sm:gap-1.5 ${
+                    className={`grid gap-1 sm:gap-1.5 flex-grow content-start ${
                       vaultViewCols === 2 ? 'grid-cols-2' : vaultViewCols === 4 ? 'grid-cols-4' : 'grid-cols-3'
-                    } pb-6`}
+                    } pb-4`}
                   >
                     {filteredFavorites.map((fav, index) => {
                       const isSelected = vaultSelectedUrls.has(fav.url);
@@ -4328,8 +4954,8 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                                 </div>
                               )}
                               {fav.source === 'Reddit' && (
-                                <div className="absolute bottom-1 right-1 z-10 bg-black/80 px-1 py-0.5 border border-secondary text-secondary text-[8px] font-mono font-bold leading-none tracking-tight">
-                                  REDDIT
+                                <div className="absolute top-1 right-1 z-10 w-5 h-5 rounded-full bg-white border border-black shadow-[0_1px_4px_rgba(0,0,0,0.6)] flex items-center justify-center overflow-hidden">
+                                  <RedditIcon size={18} fill="#FF4500" />
                                 </div>
                               )}
                             </>
@@ -4382,29 +5008,11 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
         })()}
 
         {activeTab === 'boards' && (
-          <section className="w-full max-w-[900px] flex flex-col gap-md animate-in slide-in-from-bottom-6 duration-200">
-            {/* Header with Title, Pins Counter and "+ NEW BOARD" Action */}
-            <div className="flex flex-col gap-3 border-b-[3px] border-outline pb-sm">
-              <div className="flex items-end justify-between gap-sm">
-                <div>
-                  <span className="font-label-md text-[13px] text-secondary-container uppercase">YOUR PERSONAL ARCHIVE</span>
-                  <h2 className="font-headline-xl text-[34px] sm:text-[42px] text-primary tracking-tighter uppercase leading-none skew-x-[-3deg]">
-                    MOOD BOARDS
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={requestBoardCreation}
-                  className="bg-secondary-container text-on-secondary-container border-[2px] border-background px-3.5 py-1.5 font-label-xl text-[13px] uppercase shadow-[2px_2px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none hover:brightness-110 transition-all flex items-center gap-1.5 cursor-pointer font-bold shrink-0"
-                  style={{ touchAction: 'manipulation' }}
-                >
-                  <Plus size={16} strokeWidth={3} />
-                  <span>NEW BOARD</span>
-                </button>
-              </div>
-
+          <section className="w-full max-w-[900px] flex-grow flex flex-col gap-md animate-in slide-in-from-bottom-6 duration-200">
+            {/* Board Selector Tabs & "+ NEW BOARD" Action */}
+            <div className="flex items-center justify-between gap-2 border-b-[3px] border-outline pb-sm">
               {/* Mood Board Selector Tabs */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <div className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-0.5 pr-1 scrollbar-none">
                 {(() => {
                   const totalUniquePins = Math.max(pinnedMemes.length, new Set(moodBoards.flatMap((b) => b.memeUrls)).size);
                   return (
@@ -4449,17 +5057,20 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                     </button>
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={requestBoardCreation}
-                  className="px-2.5 py-1.5 border-[2px] border-dashed border-outline/60 text-outline hover:text-secondary-container hover:border-secondary-container font-label-xl text-[12px] uppercase whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer"
-                  style={{ touchAction: 'manipulation' }}
-                  title="Create New Board"
-                >
-                  <Plus size={14} strokeWidth={2.5} />
-                  <span>ADD</span>
-                </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingBoardPinMeme(null);
+                  requestBoardCreation();
+                }}
+                className="bg-secondary-container text-on-secondary-container border-[2px] border-background px-3.5 py-1.5 font-label-xl text-[13px] uppercase shadow-[2px_2px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none hover:brightness-110 transition-all flex items-center gap-1.5 cursor-pointer font-bold shrink-0"
+                style={{ touchAction: 'manipulation' }}
+              >
+                <Plus size={16} strokeWidth={3} />
+                <span>NEW BOARD</span>
+              </button>
             </div>
 
             {/* Board Content Section */}
@@ -4516,14 +5127,17 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                       <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
                         <button
                           type="button"
-                          onClick={() => setActiveTab('home')}
+                          onClick={() => navigateToTab('home')}
                           className="bg-primary text-on-primary border-[3px] border-background px-5 py-2 font-label-xl uppercase shadow-[3px_3px_0px_0px_var(--color-tertiary)] active:translate-x-1 active:translate-y-1 active:shadow-none cursor-pointer"
                         >
                           FIND MEMES
                         </button>
                         <button
                           type="button"
-                          onClick={requestBoardCreation}
+                          onClick={() => {
+                            setPendingBoardPinMeme(null);
+                            requestBoardCreation();
+                          }}
                           className="bg-secondary-container text-on-secondary-container border-[3px] border-background px-5 py-2 font-label-xl uppercase shadow-[3px_3px_0px_0px_#000] active:translate-x-1 active:translate-y-1 active:shadow-none cursor-pointer font-bold"
                         >
                           + CREATE BOARD
@@ -4631,23 +5245,6 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
 
         {activeTab === 'settings' && (
           <section className="w-full max-w-[840px] flex flex-col gap-md animate-in fade-in duration-150 pb-16 px-1 sm:px-2">
-            <div className="border-b-[3px] border-outline pb-sm flex items-center justify-between gap-sm">
-                <div>
-                  <span className="font-label-md text-[12px] text-secondary-container uppercase tracking-widest block">
-                    SYSTEM CONTROL & PRIVACY
-                  </span>
-                  <h2 className="font-headline-xl text-[36px] sm:text-[42px] text-white tracking-tighter uppercase leading-none skew-x-[-3deg]">
-                    APP SETTINGS
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2 bg-surface-container-low border-[2px] border-outline px-3 py-1.5 shadow-[2px_2px_0px_0px_#000]">
-                  <Settings size={17} className="text-secondary-container animate-spin" style={{ animationDuration: '10s' }} />
-                  <span className="font-label-md text-[11px] text-white uppercase font-bold tracking-wider">
-                    CONFIG
-                  </span>
-                </div>
-              </div>
-
               {/* Category Segmented Control */}
               <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#161616] border-[2px] border-outline/50 shadow-[2px_2px_0px_0px_#000]">
                 <button
@@ -4889,7 +5486,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                     <div className="flex items-center justify-between text-neutral-300">
                       <span>MOOD BOARDS:</span>
                       <strong className={entitlements.unlimitedBoards ? 'text-[#ceff8c]' : 'text-neutral-400'}>
-                        {entitlements.unlimitedBoards ? 'UNLIMITED ✓' : 'FREE CAP (3)'}
+                        {entitlements.unlimitedBoards ? 'UNLIMITED ✓' : 'STANDARD'}
                       </strong>
                     </div>
                   </div>
@@ -4912,7 +5509,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
                       <div className="bg-surface-container-low border-[2px] border-outline p-2 text-center shadow-[2px_2px_0px_0px_#000]">
                         <span className="block font-label-md text-[9px] text-outline uppercase truncate">Saved</span>
                         <span className="block font-headline-xl text-[20px] text-secondary-container uppercase leading-tight">
-                          {favorites.length}{!isPro ? `/${FREE_VAULT_LIMIT}` : ''}
+                          {favorites.length}
                         </span>
                       </div>
                       <div className="bg-surface-container-low border-[2px] border-outline p-2 text-center shadow-[2px_2px_0px_0px_#000]">
@@ -5298,7 +5895,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
               setScreen('waiting');
               setMeme(null);
             } else {
-              setActiveTab('home');
+              navigateToTab('home');
             }
           }}
           className={`rounded-none h-[46px] px-5 sm:px-7 border-[2px] border-background flex items-center justify-center transition-all duration-100 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 ${
@@ -5315,7 +5912,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
           type="button"
           onClick={() => {
             setShowMoreMenu(false);
-            setActiveTab('favorites');
+            navigateToTab('favorites');
           }}
           className={`rounded-none h-[46px] px-5 sm:px-7 border-[2px] border-background flex items-center justify-center transition-all duration-100 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 ${
             activeTab === 'favorites'
@@ -5331,7 +5928,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
           type="button"
           onClick={() => {
             setShowMoreMenu(false);
-            setActiveTab('boards');
+            navigateToTab('boards');
           }}
           className={`rounded-none h-[46px] px-5 sm:px-7 border-[2px] border-background flex items-center justify-center transition-all duration-100 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 ${
             activeTab === 'boards'
@@ -5347,7 +5944,7 @@ const fetchValidMeme = async (nextViewed: number, maxRetries = 35): Promise<Meme
           type="button"
           onClick={() => {
             setShowMoreMenu(false);
-            setActiveTab('settings');
+            navigateToTab('settings');
           }}
           className={`rounded-none h-[46px] px-5 sm:px-7 border-[2px] border-background flex items-center justify-center transition-all duration-100 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 ${
             activeTab === 'settings'

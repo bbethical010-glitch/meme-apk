@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Meme Capsule — 60s Brag</title>
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: 'Anton'; src: url('assets/fonts/anton.woff2') format('woff2'); font-weight: 400; }
+      @font-face { font-family: 'Oswald'; src: url('assets/fonts/oswald.woff2') format('woff2'); font-weight: 400 700; }
+      @font-face { font-family: 'Chivo'; src: url('assets/fonts/chivo.woff2') format('woff2'); font-weight: 400 900; }
+      @font-face { font-family: 'JetBrains Mono'; src: url('assets/fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 400 800; }
+      :root { --bg: #131313; --ink: #e5e2e1; --purple: #9b30ff; --gold: #f4c300; --pink: #dd0061; --cyan: #00e5ff; --surface: #1c1b1b; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Chivo', sans-serif; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+      .clip { position: absolute; inset: 0; overflow: hidden; }
+      .bg-layer { position: absolute; inset: 0; pointer-events: none; }
+      #aura { position: absolute; left: 50%; top: 50%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(155,48,255,0.30) 0%, rgba(155,48,255,0.10) 38%, rgba(19,19,19,0) 68%); }
+      #grid { position: absolute; inset: 0; opacity: 0.18;
+        background-image: linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+        background-size: 80px 80px; }
+      #grain { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%); }
+
+      .anton { font-family: 'Anton', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; line-height: 0.95; }
+      .oswald { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
+      .mono { font-family: 'JetBrains Mono', monospace; }
+      .gold { color: var(--gold); }
+      .pinkt { color: #ff5aa5; }
+      .purplet { color: #c58bff; }
+
+      /* phone */
+      .phone { position: absolute; width: 448px; height: 907px; padding: 14px; border-radius: 56px; background: #050505;
+        border: 3px solid #2d2c2c; box-shadow: 14px 14px 0 #000, 0 0 0 2px #000; }
+      .phone .screen { position: relative; width: 420px; height: 879px; border-radius: 42px; overflow: hidden; background: #131313; }
+      .phone .screen img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .phone .notch { position: absolute; left: 50%; top: 22px; width: 110px; height: 26px; margin-left: -55px; border-radius: 14px; background: #050505; z-index: 5; }
+
+      .caption { position: absolute; }
+      .kicker { display: inline-block; font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.14em; text-transform: uppercase;
+        padding: 8px 18px; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+      .k-gold { background: var(--gold); color: #000; }
+      .k-purple { background: var(--purple); color: #fff; }
+      .k-pink { background: var(--pink); color: #fff; }
+      .k-cyan { background: var(--cyan); color: #000; }
+      .big { font-size: 132px; }
+      .sub { font-family: 'Chivo', sans-serif; font-size: 36px; line-height: 1.3; color: #cfcbca; max-width: 760px; }
+
+      /* scene 1 */
+      #s1-feed { position: absolute; inset: 0; display: flex; gap: 40px; justify-content: center; padding-top: 40px; }
+      .feedcol { width: 440px; display: flex; flex-direction: column; gap: 26px; }
+      .post { height: 210px; border-radius: 18px; background: #1f1e1e; border: 2px solid #2a2929; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+      .post .row { display: flex; gap: 14px; align-items: center; }
+      .post .av { width: 46px; height: 46px; border-radius: 50%; background: #3a3939; }
+      .post .ln { height: 14px; border-radius: 7px; background: #343333; }
+      .post .media { flex: 1; border-radius: 10px; background: #2a2929; }
+      #s1-dim { position: absolute; inset: 0; background: rgba(10,10,10,0.82); opacity: 0; }
+      #s1-counter { position: absolute; right: 70px; top: 54px; font-size: 34px; padding: 12px 20px; background: #000; border: 2px solid #3a3939; color: #e5e2e1; }
+      #s1-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; }
+      #s1-l1 { font-size: 168px; color: #fff; opacity: 0; }
+      #s1-l2 { font-size: 168px; color: var(--gold); opacity: 0; }
+
+      /* scene 2 */
+      #s2-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }
+      #s2-icon { width: 300px; height: 300px; border-radius: 64px; border: 4px solid #000; box-shadow: 12px 12px 0 var(--gold); display: block; }
+      #s2-name { font-size: 176px; color: #fff; }
+      #s2-tag { font-size: 40px; }
+
+      /* scene 3 */
+      #s3-phone { left: 300px; top: 86px; }
+      #s3-console { position: absolute; inset: 0; background: #0c0b10; padding: 170px 26px 0; opacity: 0; }
+      .con-title { font-family: 'Anton', sans-serif; font-size: 44px; color: var(--gold); margin-bottom: 26px; }
+      .con-line { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; color: #7CFF9B; white-space: nowrap; overflow: hidden; width: 0; margin-bottom: 14px; height: 22px; }
+      .con-bar { margin-top: 30px; height: 26px; border: 2px solid #000; background: #222121; box-shadow: 3px 3px 0 #000; }
+      .con-fill { height: 100%; width: 100%; background: var(--purple); transform-origin: left center; }
+      #s3-drop { opacity: 0; }
+      #cursor { position: absolute; left: 0; top: 0; width: 64px; height: 64px; z-index: 20; }
+      #tap-ring { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 5px solid var(--gold); opacity: 0; z-index: 19; }
+      #s3-cap { left: 900px; top: 300px; display: flex; flex-direction: column; gap: 30px; }
+      .stackline { font-size: 120px; }
+
+      /* scene 4 */
+      #s4-card { position: absolute; left: 670px; top: 150px; width: 580px; height: 716px; border: 4px solid var(--purple); box-shadow: 14px 14px 0 var(--gold); background: #000; }
+      #s4-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      #s4-stamp { position: absolute; left: 50%; top: 40%; width: 380px; margin-left: -190px; text-align: center; font-size: 110px; color: #fff; background: var(--pink);
+        border: 4px solid #000; box-shadow: 8px 8px 0 #000; opacity: 0; }
+      #s4-toast { position: absolute; left: 50%; bottom: 40px; width: 460px; margin-left: -230px; text-align: center; font-size: 28px; font-weight: 700; padding: 14px; background: var(--gold); color: #000; border: 3px solid #000; box-shadow: 5px 5px 0 #000; opacity: 0; }
+      .chip { position: absolute; width: 470px; padding: 20px 24px; border: 3px solid #000; box-shadow: 8px 8px 0 #000; opacity: 0; }
+      .chip .g { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 30px; display: block; margin-bottom: 4px; }
+      .chip .a { font-family: 'Anton', sans-serif; font-size: 66px; line-height: 1; display: block; }
+      #chip1 { left: 1330px; top: 190px; background: var(--purple); color: #fff; }
+      #chip2 { left: 120px; top: 190px; background: #2a2929; color: #fff; }
+      #chip3 { left: 120px; top: 560px; background: var(--pink); color: #fff; }
+      #chip4 { left: 1330px; top: 560px; background: var(--gold); color: #000; }
+      #s4-title { position: absolute; left: 0; right: 0; top: 920px; text-align: center; font-size: 64px; color: #fff; }
+
+      /* scene 5 */
+      #s5-phone { left: 210px; top: 86px; }
+      #s5-right { position: absolute; left: 790px; top: 200px; width: 1020px; }
+      #s5-head { font-size: 130px; color: #fff; margin-bottom: 14px; }
+      #s5-sub { font-size: 40px; margin-bottom: 60px; }
+      #dock { display: flex; gap: 14px; padding: 18px; background: #1c1b1b; border: 3px solid #000; box-shadow: 10px 10px 0 #000; width: max-content; }
+      .rtile { width: 112px; height: 132px; background: #2a2929; border: 3px solid #000; box-shadow: 4px 4px 0 #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; opacity: 0; }
+      .rtile .e { font-size: 58px; line-height: 1; }
+      .rtile .l { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 15px; color: var(--gold); }
+      .rtile.add { background: var(--purple); }
+      .rtile.add .e { font-family: 'Anton', sans-serif; color: #fff; }
+      .rtile.add .l { color: #fff; }
+      #rt-skull-hl { position: absolute; inset: -3px; background: var(--pink); opacity: 0; z-index: -1; }
+
+      /* scene 6 */
+      #s6-phone { left: 260px; top: 86px; }
+      #s6-sheet { transform-origin: center bottom; }
+      #s6-right { position: absolute; left: 860px; top: 150px; width: 960px; }
+      #s6-head { font-size: 150px; color: #fff; }
+      #s6-sub { margin: 18px 0 50px; }
+      .callout { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; opacity: 0; }
+      .callout .n { width: 74px; height: 74px; display: flex; align-items: center; justify-content: center; font-family: 'Anton', sans-serif; font-size: 44px; background: var(--gold); color: #000; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+      .callout .t { font-family: 'Anton', sans-serif; font-size: 64px; color: #fff; text-transform: uppercase; }
+
+      /* scene 7 */
+      #s7-left { position: absolute; left: 110px; top: 300px; width: 640px; }
+      #s7-head { font-size: 140px; color: #fff; margin-bottom: 30px; }
+      #s7-p1 { left: 790px; top: 86px; }
+      #s7-p2 { left: 1330px; top: 86px; }
+
+      /* scene 8 */
+      #s8-phone { left: 230px; top: 86px; }
+      #s8-right { position: absolute; left: 830px; top: 150px; width: 980px; }
+      #s8-head { font-size: 140px; color: #fff; margin-bottom: 50px; }
+      #s8-grid { display: grid; grid-template-columns: repeat(3, 300px); gap: 26px; }
+      .stile { height: 170px; border: 3px solid #000; box-shadow: 7px 7px 0 #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; opacity: 0; }
+      .stile .ico { width: 58px; height: 58px; border-radius: 14px; border: 3px solid #000; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center; font-family: 'Anton', sans-serif; font-size: 32px; color: #000; }
+      .stile .nm { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.08em; }
+      .st-wa { background: #1f9e54; color: #fff; } .st-ig { background: #c7307a; color: #fff; } .st-fb { background: #1a5bd6; color: #fff; }
+      .st-x { background: #000; color: #fff; border-color: #444 !important; } .st-tg { background: #157fb8; color: #fff; } .st-dc { background: #5865f2; color: #fff; }
+      .hl { position: absolute; inset: -12px; border: 6px solid var(--gold); opacity: 0; }
+      .stile { position: relative; }
+
+      /* scene 9 */
+      #s9-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; }
+      .slab { font-family: 'Anton', sans-serif; font-size: 128px; line-height: 1; padding: 22px 56px; border: 5px solid #000; box-shadow: 14px 14px 0 #000; text-transform: uppercase; opacity: 0; }
+      .sl-gold { background: var(--gold); color: #000; } .sl-purple { background: var(--purple); color: #fff; } .sl-pink { background: var(--pink); color: #fff; }
+
+      /* scene 10 */
+      #s10-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+      #s10-icon { width: 220px; height: 220px; border-radius: 48px; border: 4px solid #000; box-shadow: 10px 10px 0 var(--gold); display: block; }
+      #s10-name { font-size: 190px; color: #fff; }
+      #s10-tag { font-size: 52px; }
+      #s10-play { display: flex; align-items: center; gap: 18px; padding: 16px 32px; background: #000; border: 3px solid #e5e2e1; box-shadow: 8px 8px 0 var(--purple); }
+      #s10-play .tri { width: 0; height: 0; border-top: 22px solid transparent; border-bottom: 22px solid transparent; border-left: 36px solid var(--gold); }
+      #s10-play .tx { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: 0.1em; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="60">
+      <div class="bg-layer"><div id="grid"></div><div id="aura"></div><div id="grain"></div></div>
+
+      <!-- S1 hook -->
+      <section id="s1" class="clip" data-start="0" data-duration="7.02" data-track-index="1">
+        <div id="s1-feed" data-layout-allow-overflow></div>
+        <div id="s1-counter" class="mono">POSTS SEEN: <span id="s1-count">1,204</span></div>
+        <div id="s1-dim"></div>
+        <div id="s1-text">
+          <div id="s1-l1" class="anton">THE FEED NEVER ENDS.</div>
+          <div id="s1-l2" class="anton">THIS ONE DOES.</div>
+        </div>
+      </section>
+
+      <!-- S2 reveal -->
+      <section id="s2" class="clip" data-start="7.02" data-duration="3" data-track-index="1">
+        <div id="s2-wrap">
+          <img id="s2-icon" src="assets/icon.png" alt="" />
+          <div id="s2-name" class="anton">MEME CAPSULE</div>
+          <div id="s2-tag" class="kicker k-gold">ONE TAP. ONE MEME. ZERO FLUFF.</div>
+        </div>
+      </section>
+
+      <!-- S3 HIT ME -->
+      <section id="s3" class="clip" data-start="10.02" data-duration="7" data-track-index="1">
+        <div id="s3-phone" class="phone"><div class="screen">
+          
+          <img id="s3-home" src="assets/captures/home.png" alt="" />
+          <div id="s3-console" data-layout-ignore>
+            <div class="con-title">DECRYPTING CAPSULE</div>
+            <div class="con-line" data-ch="26">&gt; CONTACTING MEME NETWORK...</div>
+            <div class="con-line" data-ch="35">&gt; HARVESTING CLOUDFLARE D1 SHARDS...</div>
+            <div class="con-line" data-ch="31">&gt; FILTERING CRINGE FREQUENCIES...</div>
+            <div class="con-line" data-ch="31">&gt; DECRYPTING COMEDY CORE CODE...</div>
+            <div class="con-bar"><div class="con-fill" id="s3-fill"></div></div>
+          </div>
+          <img id="s3-drop" src="assets/captures/drop.png" alt="" />
+        </div></div>
+        <div id="tap-ring"></div>
+        <svg id="cursor" viewBox="0 0 64 64"><path d="M14 6 L14 50 L25 39 L33 58 L41 54 L33 36 L48 36 Z" fill="#fff" stroke="#000" stroke-width="4" stroke-linejoin="round"/></svg>
+        <div id="s3-cap" class="caption">
+          <div id="s3-k" class="kicker k-purple" style="width:max-content">NO FEED · NO ACCOUNT</div>
+          <div id="s3-a" class="anton stackline" style="color:#fff">PRESS HIT ME.</div>
+          <div id="s3-b" class="anton stackline gold">GET ONE DROP.</div>
+        </div>
+      </section>
+
+      <!-- S4 gestures -->
+      <section id="s4" class="clip" data-start="17.02" data-duration="7.5" data-track-index="1">
+        <div id="s4-card"><img src="assets/content/meme-1.jpg" alt="" />
+          <div id="s4-stamp" class="anton">💀 DANK!</div>
+          <div id="s4-toast" class="oswald">SAVED TO GALLERY</div>
+        </div>
+        <div id="chip1" class="chip"><span class="g">SWIPE →</span><span class="a">KEEP</span></div>
+        <div id="chip2" class="chip"><span class="g">← SWIPE</span><span class="a">SKIP</span></div>
+        <div id="chip3" class="chip"><span class="g">DOUBLE-TAP</span><span class="a">DANK!</span></div>
+        <div id="chip4" class="chip"><span class="g">LONG-PRESS</span><span class="a">DOWNLOAD</span></div>
+      </section>
+
+      <!-- S5 reactions -->
+      <section id="s5" class="clip" data-start="24.52" data-duration="4" data-track-index="1">
+        <div id="s5-phone" class="phone"><div class="screen"><img src="assets/captures/reactions.png" alt="" /></div></div>
+        <div id="s5-right">
+          <div id="s5-head" class="anton">REACT LOUD.</div>
+          <div id="s5-sub" class="kicker k-pink">OR ADD YOUR OWN EMOJI</div>
+          <div id="dock" data-layout-ignore>
+            <div class="rtile" id="rt-skull" style="position:relative"><div id="rt-skull-hl"></div><span class="e">💀</span><span class="l">DEAD</span></div>
+            <div class="rtile"><span class="e">🔥</span><span class="l">FIRE</span></div>
+            <div class="rtile"><span class="e">😂</span><span class="l">LMAO</span></div>
+            <div class="rtile"><span class="e">🗿</span><span class="l">BRUH</span></div>
+            <div class="rtile"><span class="e">❤️</span><span class="l">LOVE</span></div>
+            <div class="rtile"><span class="e">👑</span><span class="l">KING</span></div>
+            <div class="rtile add" id="rt-add"><span class="e">+</span><span class="l">ADD</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S6 vault -->
+      <section id="s6" class="clip" data-start="28.52" data-duration="8" data-track-index="1">
+        <div id="s6-phone" class="phone"><div class="screen">
+          <img src="assets/captures/vault.png" alt="" />
+          <img data-layout-allow-overflow id="s6-sheet" src="assets/captures/vault-preview.png" alt="" />
+        </div></div>
+        <div id="s6-right">
+          <div id="s6-head" class="anton">THE VAULT.</div>
+          <div id="s6-sub" class="kicker k-gold">A REAL PHOTO GALLERY</div>
+          <div class="callout" id="co1"><div class="n">1</div><div class="t">Swipeable preview</div></div>
+          <div class="callout" id="co2"><div class="n">2</div><div class="t">1 / 3 counter</div></div>
+          <div class="callout" id="co3"><div class="n">3</div><div class="t">Filmstrip underneath</div></div>
+        </div>
+      </section>
+
+      <!-- S7 boards -->
+      <section id="s7" class="clip" data-start="36.52" data-duration="4" data-track-index="1">
+        <div id="s7-left">
+          <div id="s7-head" class="anton">PIN THE GOOD ONES.</div>
+          <div id="s7-k" class="kicker k-gold">MOOD BOARD: 3 AM THOUGHTS</div>
+        </div>
+        <div id="s7-p1" class="phone"><div class="screen"><img src="assets/captures/pin-sheet.png" alt="" /></div></div>
+        <div id="s7-p2" class="phone"><div class="screen"><img src="assets/captures/boards.png" alt="" /></div></div>
+      </section>
+
+      <!-- S8 share -->
+      <section id="s8" class="clip" data-start="40.52" data-duration="6" data-track-index="1">
+        <div id="s8-phone" class="phone"><div class="screen"><img src="assets/captures/share.png" alt="" /></div></div>
+        <div id="s8-right">
+          <div id="s8-head" class="anton">SEND IT.</div>
+          <div id="s8-grid">
+            <div class="stile st-wa" id="st-wa"><div class="hl"></div><div class="ico">W</div><div class="nm">WHATSAPP</div></div>
+            <div class="stile st-ig" id="st-ig"><div class="hl"></div><div class="ico">IG</div><div class="nm">INSTAGRAM</div></div>
+            <div class="stile st-fb"><div class="ico">f</div><div class="nm">FACEBOOK</div></div>
+            <div class="stile st-x"><div class="ico">X</div><div class="nm">X</div></div>
+            <div class="stile st-tg"><div class="ico">T</div><div class="nm">TELEGRAM</div></div>
+            <div class="stile st-dc" id="st-dc"><div class="hl"></div><div class="ico">D</div><div class="nm">DISCORD</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S9 proof -->
+      <section id="s9" class="clip" data-start="46.52" data-duration="6.5" data-track-index="1">
+        <div id="s9-wrap">
+          <div class="slab sl-gold" id="sl1">SCREENED BY HUMANS</div>
+          <div class="slab sl-purple" id="sl2">0 ALGORITHMS</div>
+          <div class="slab sl-pink" id="sl3">0 ACCOUNTS</div>
+        </div>
+      </section>
+
+      <!-- S10 outro -->
+      <section id="s10" class="clip" data-start="53.02" data-duration="6.98" data-track-index="1">
+        <div id="s10-wrap">
+          <img id="s10-icon" src="assets/icon.png" alt="" />
+          <div id="s10-name" class="anton">MEME CAPSULE</div>
+          <div id="s10-tag" class="kicker k-gold">ONE TAP. ONE MEME. ZERO FLUFF.</div>
+          <div id="s10-play"><div class="tri"></div><div class="tx">GET IT ON GOOGLE PLAY</div></div>
+        </div>
+      </section>
+
+      <!-- AUDIO: music bed -->
+      <audio id="bg-music" src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3" data-start="0" data-duration="60" data-track-index="10" data-volume="1"
+        data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.3,"v":0.30},{"t":0.45,"v":0.30},{"t":0.9,"v":0.12},{"t":56.2,"v":0.12},{"t":56.8,"v":0.32},{"t":58.4,"v":0.30},{"t":60,"v":0}]}]}'></audio>
+      <!-- AUDIO: narration (Kokoro af_heart) -->
+      <audio id="vo1" src="assets/voice/v1.wav" data-start="0.5" data-duration="5.53" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo2" src="assets/voice/v2.wav" data-start="7.3" data-duration="1.33" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo3" src="assets/voice/v3.wav" data-start="10.3" data-duration="6.15" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo4" src="assets/voice/v4.wav" data-start="17.4" data-duration="6.28" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo5" src="assets/voice/v5.wav" data-start="24.8" data-duration="2.63" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo6" src="assets/voice/v6.wav" data-start="28.8" data-duration="6.94" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo7" src="assets/voice/v7.wav" data-start="36.8" data-duration="3.14" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo8" src="assets/voice/v8.wav" data-start="40.8" data-duration="5.0" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo9" src="assets/voice/v9.wav" data-start="46.8" data-duration="5.15" data-track-index="3" data-volume="1"></audio>
+      <audio id="vo10" src="assets/voice/v10.wav" data-start="53.4" data-duration="2.95" data-track-index="3" data-volume="1"></audio>
+      <!-- SFX inserted below by script-free static list -->
+      <audio id="sfx1" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="2.55" data-duration="0.5" data-track-index="11" data-volume="0.7"></audio>
+      <audio id="sfx2" src="assets/sfx/impact/impactSoft_medium_004.ogg" data-start="4.5" data-duration="0.5" data-track-index="12" data-volume="0.7"></audio>
+      <audio id="sfx3" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="7.0" data-duration="0.5" data-track-index="11" data-volume="0.75"></audio>
+      <audio id="sfx4" src="assets/sfx/ui/mouseclick1.ogg" data-start="13.25" data-duration="0.4" data-track-index="12" data-volume="0.75"></audio>
+      <audio id="sfx5" src="assets/sfx/keyboard/keypress-003.wav" data-start="13.55" data-duration="0.3" data-track-index="13" data-volume="0.45"></audio>
+      <audio id="sfx6" src="assets/sfx/keyboard/keypress-012.wav" data-start="13.95" data-duration="0.3" data-track-index="14" data-volume="0.45"></audio>
+      <audio id="sfx7" src="assets/sfx/keyboard/keypress-018.wav" data-start="14.35" data-duration="0.3" data-track-index="13" data-volume="0.45"></audio>
+      <audio id="sfx8" src="assets/sfx/keyboard/keypress-024.wav" data-start="14.75" data-duration="0.3" data-track-index="14" data-volume="0.45"></audio>
+      <audio id="sfx9" src="assets/sfx/casino/card-place-1.ogg" data-start="15.45" data-duration="0.6" data-track-index="11" data-volume="0.7"></audio>
+      <audio id="sfx10" src="assets/sfx/casino/card-slide-1.ogg" data-start="17.5" data-duration="0.6" data-track-index="12" data-volume="0.6"></audio>
+      <audio id="sfx11" src="assets/sfx/casino/card-slide-3.ogg" data-start="19.0" data-duration="0.6" data-track-index="13" data-volume="0.6"></audio>
+      <audio id="sfx12" src="assets/sfx/impact/impactSoft_medium_004.ogg" data-start="20.55" data-duration="0.5" data-track-index="14" data-volume="0.7"></audio>
+      <audio id="sfx13" src="assets/sfx/interface/drop_001.ogg" data-start="22.6" data-duration="0.5" data-track-index="11" data-volume="0.6"></audio>
+      <audio id="sfx14" src="assets/sfx/interface/drop_002.ogg" data-start="24.95" data-duration="0.5" data-track-index="12" data-volume="0.55"></audio>
+      <audio id="sfx15" src="assets/sfx/interface/click_003.ogg" data-start="26.0" data-duration="0.3" data-track-index="13" data-volume="0.6"></audio>
+      <audio id="sfx16" src="assets/sfx/interface/drop_001.ogg" data-start="27.0" data-duration="0.5" data-track-index="14" data-volume="0.55"></audio>
+      <audio id="sfx17" src="assets/sfx/casino/card-slide-1.ogg" data-start="32.45" data-duration="0.6" data-track-index="11" data-volume="0.6"></audio>
+      <audio id="sfx18" src="assets/sfx/casino/card-place-1.ogg" data-start="38.45" data-duration="0.6" data-track-index="12" data-volume="0.6"></audio>
+      <audio id="sfx19" src="assets/sfx/casino/card-fan-1.ogg" data-start="41.5" data-duration="1" data-track-index="13" data-volume="0.6"></audio>
+      <audio id="sfx20" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="47.0" data-duration="0.5" data-track-index="11" data-volume="0.7"></audio>
+      <audio id="sfx21" src="assets/sfx/impact/impactSoft_medium_004.ogg" data-start="49.5" data-duration="0.5" data-track-index="12" data-volume="0.7"></audio>
+      <audio id="sfx22" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="51.0" data-duration="0.5" data-track-index="13" data-volume="0.7"></audio>
+      <audio id="sfx23" src="assets/sfx/impact/impactBell_heavy_000.ogg" data-start="53.0" data-duration="2.5" data-track-index="14" data-volume="0.6"></audio>
+    </div>
+
+    <script>
+      // Build the fake infinite feed (deterministic).
+      const feed = document.getElementById('s1-feed');
+      const widths = [72, 54, 88, 63, 47, 80, 58, 91, 66, 50];
+      for (let c = 0; c < 3; c++) {
+        const col = document.createElement('div');
+        col.className = 'feedcol';
+        col.id = 'feedcol' + c;
+        for (let r = 0; r < 18; r++) {
+          const w = widths[(r * 3 + c * 7) % widths.length];
+          col.insertAdjacentHTML('beforeend',
+            `<div class="post"><div class="row"><div class="av"></div><div class="ln" style="width:${w * 2}px"></div></div><div class="media"></div><div class="ln" style="width:${w * 3.6}px"></div></div>`);
+        }
+        feed.appendChild(col);
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      const BEAT0 = 0.02, SPB = 60 / 120.19;
+
+      // Audio-reactive (beat-grid derived) aura breathing, global background.
+      for (let t = BEAT0; t < 59.6; t += SPB) {
+        const strong = Math.round((t - BEAT0) / SPB) % 2 === 0;
+        tl.fromTo('#aura', { scale: strong ? 1.07 : 1.035, opacity: 1 }, { scale: 1, opacity: 0.8, duration: SPB * 0.9, ease: 'power2.out', immediateRender: false }, t);
+      }
+
+      // ---- S1 hook
+      for (let c = 0; c < 3; c++) {
+        tl.fromTo('#feedcol' + c, { y: c === 1 ? -600 : 0 }, { y: (c === 1 ? -600 : 0) - 2400, duration: 2.6, ease: 'none' }, 0);
+      }
+      const counter = { v: 1204 };
+      tl.to(counter, { v: 9999, duration: 2.5, ease: 'power2.in', onUpdate: () => {
+        document.getElementById('s1-count').textContent = Math.round(counter.v).toLocaleString('en-US') + (counter.v > 9990 ? '+' : '');
+      } }, 0.05);
+      tl.to('#s1-dim', { opacity: 1, duration: 0.25 }, 2.5);
+      tl.to('#s1-counter', { opacity: 0, duration: 0.2 }, 2.45);
+      tl.fromTo('#s1-l1', { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'power4.out' }, 2.52); // beat-locked 2.52
+      tl.fromTo('#s1-l2', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: 'back.out(2)' }, 4.52); // beat-locked 4.52
+      tl.to('#s1-text', { scale: 1.04, duration: 2.2, ease: 'none' }, 4.8);
+
+      // ---- S2 reveal (beat-locked 7.02)
+      tl.fromTo('#s2-icon', { scale: 0.4, rotation: -12, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.5, ease: 'back.out(1.8)' }, 7.04);
+      tl.fromTo('#s2-name', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 7.3);
+      tl.fromTo('#s2-tag', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 7.75);
+
+      // ---- S3 HIT ME
+      tl.fromTo('#s3-phone', { y: 140, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out' }, 10.05);
+      tl.fromTo('#s3-k', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 10.4);
+      tl.fromTo('#s3-a', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 12.52);
+      // cursor travels to HIT ME (screen coords: phone left 300+17, top 86+17; button ~ (215, 480) in 430x900 space → *420/430)
+      tl.fromTo('#cursor', { x: 980, y: 900, opacity: 0 }, { x: 517, y: 560, opacity: 1, duration: 0.9, ease: 'power2.inOut' }, 12.3);
+      tl.to('#cursor', { scale: 0.85, duration: 0.08, yoyo: true, repeat: 1 }, 13.25);
+      tl.fromTo('#tap-ring', { x: 527, y: 560, scale: 0.3, opacity: 1 }, { scale: 1.6, opacity: 0, duration: 0.5, ease: 'power2.out' }, 13.27);
+      tl.to('#cursor', { opacity: 0, duration: 0.2 }, 13.5);
+      tl.to('#s3-console', { opacity: 1, duration: 0.12 }, 13.4);
+      document.querySelectorAll('#s3-console .con-line').forEach((el, i) => {
+        const n = Number(el.dataset.ch);
+        tl.fromTo(el, { width: '0ch' }, { width: (n + 2) + 'ch', duration: 0.36, ease: 'steps(' + n + ')' }, 13.5 + i * 0.4);
+      });
+      tl.fromTo('#s3-fill', { scaleX: 0 }, { scaleX: 1, duration: 1.7, ease: 'power1.inOut' }, 13.5);
+      tl.to('#s3-console', { opacity: 0, duration: 0.2 }, 15.5);
+      tl.fromTo('#s3-drop', { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }, 15.5);
+      tl.fromTo('#s3-b', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 15.52);
+
+      // ---- S4 gestures (strong cue lock 17.02)
+      tl.fromTo('#s4-card', { scale: 0.85, opacity: 0, rotation: -3 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.45, ease: 'back.out(1.6)' }, 17.04);
+      // beat-grid (every 3rd beat, readable holds): 17.52, 19.02, 20.52, 22.02
+      tl.fromTo('#chip1', { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 17.52);
+      tl.to('#s4-card', { x: 70, rotation: 6, duration: 0.35, ease: 'power2.out' }, 17.6).to('#s4-card', { x: 0, rotation: 0, duration: 0.45, ease: 'back.out(2)' }, 18.05);
+      tl.fromTo('#chip2', { x: -80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 19.02);
+      tl.to('#s4-card', { x: -70, rotation: -6, duration: 0.35, ease: 'power2.out' }, 19.1).to('#s4-card', { x: 0, rotation: 0, duration: 0.45, ease: 'back.out(2)' }, 19.55);
+      tl.fromTo('#chip3', { x: -80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 20.52);
+      tl.to('#s4-card', { rotation: 2.5, duration: 0.06, yoyo: true, repeat: 5, ease: 'none' }, 20.55);
+      tl.fromTo('#s4-stamp', { scale: 2, opacity: 0, rotation: -14 }, { scale: 1, opacity: 1, rotation: -8, duration: 0.3, ease: 'back.out(2)' }, 20.58);
+      tl.to('#s4-stamp', { opacity: 0, duration: 0.3 }, 21.9);
+      tl.fromTo('#chip4', { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 22.02);
+      tl.to('#s4-card', { scale: 0.96, duration: 0.5, ease: 'power1.inOut' }, 22.05).to('#s4-card', { scale: 1, duration: 0.25, ease: 'back.out(3)' }, 22.6);
+      tl.fromTo('#s4-toast', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, 22.6);
+
+      // ---- S5 reactions
+      tl.fromTo('#s5-phone', { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 24.55);
+      tl.fromTo('#s5-head', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 24.75);
+      tl.fromTo('#dock', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 24.95);
+      tl.fromTo('#dock .rtile', { y: 30, scale: 0.6, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2.4)', stagger: 0.08 }, 25.05);
+      tl.to('#rt-skull-hl', { opacity: 1, duration: 0.15 }, 26.0);
+      tl.fromTo('#rt-skull', { scale: 1 }, { scale: 1.18, duration: 0.15, yoyo: true, repeat: 1 }, 26.0);
+      tl.fromTo('#s5-sub', { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 25.52);
+      tl.fromTo('#rt-add', { scale: 1 }, { scale: 1.15, duration: 0.2, yoyo: true, repeat: 3 }, 27.0);
+
+      // ---- S6 vault
+      tl.fromTo('#s6-phone', { y: 140, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out' }, 28.55);
+      tl.fromTo('#s6-head', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 29.02);
+      tl.fromTo('#s6-sub', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 31.52);
+      tl.fromTo('#s6-sheet', { yPercent: 100 }, { yPercent: 0, duration: 0.55, ease: 'power3.out' }, 32.5);
+      tl.fromTo('#co1', { x: 50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 33.02);
+      tl.fromTo('#co2', { x: 50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 34.02);
+      tl.fromTo('#co3', { x: 50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 35.02);
+
+      // ---- S7 boards
+      tl.fromTo('#s7-head', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 36.55);
+      tl.fromTo('#s7-p1', { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 36.6);
+      tl.fromTo('#s7-p2', { y: 160, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 38.52);
+      tl.fromTo('#s7-k', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 37.02);
+
+      // ---- S8 share
+      tl.fromTo('#s8-phone', { y: 140, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: 'power3.out' }, 40.55);
+      tl.fromTo('#s8-head', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 40.8);
+      tl.fromTo('#s8-grid .stile', { y: 50, rotation: -6, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.35, ease: 'back.out(2)', stagger: 0.09 }, 41.52);
+      [['#st-wa', 43.3], ['#st-ig', 44.1], ['#st-dc', 45.2]].forEach(([id, t]) => {
+        tl.to(id + ' .hl', { opacity: 1, duration: 0.12 }, t);
+        tl.fromTo(id, { scale: 1 }, { scale: 1.08, duration: 0.15, yoyo: true, repeat: 1 }, t);
+      });
+
+      // ---- S9 proof (every other beat+, readable holds)
+      tl.fromTo('#sl1', { scale: 1.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'power4.out' }, 47.02);
+      tl.fromTo('#sl2', { scale: 1.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'power4.out' }, 49.52);
+      tl.fromTo('#sl3', { scale: 1.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'power4.out' }, 51.02);
+
+      // ---- S10 outro (beat-locked 53.02)
+      tl.fromTo('#s10-icon', { scale: 0.3, opacity: 0, rotation: 10 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.55, ease: 'back.out(1.8)' }, 53.04);
+      tl.fromTo('#s10-name', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 53.3);
+      tl.fromTo('#s10-tag', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 54.02);
+      tl.fromTo('#s10-play', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 55.52);
+      tl.to('#s10-wrap', { opacity: 0, duration: 0.8, ease: 'power1.in' }, 59.1);
+
+      tl.set({}, {}, 60);
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

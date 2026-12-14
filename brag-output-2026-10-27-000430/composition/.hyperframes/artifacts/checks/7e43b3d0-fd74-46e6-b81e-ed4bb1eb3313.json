@@ -1,0 +1,1497 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 10,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "overlapping_gsap_tweens",
+        "severity": "warning",
+        "message": "GSAP tweens overlap on \"#tap-indicator\" for scale, opacity between 5.20s and 5.35s.",
+        "selector": "#tap-indicator",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Shorten the earlier tween, move the later tween, or add `overwrite: \"auto\"`."
+      },
+      {
+        "code": "composition_file_too_large",
+        "severity": "warning",
+        "message": "This HTML composition file has 384 lines. Smaller sub-compositions are easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Split coherent scenes or layers into separate .html files under compositions/, then mount them from the parent with data-composition-src so each file stays small enough to inspect, revise, and validate independently."
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "Track 0 has 7 timed elements in this HTML file. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-hook\"> is a timeline element that contains nested <div id=\"hook-text\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-hook",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-hook\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-button\"> is a timeline element that contains nested <div id=\"phone-frame\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-button",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-button\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-hacker\"> is a timeline element that contains nested <div id=\"console-window\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-hacker",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-hacker\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-cards\"> is a timeline element that contains nested <div id=\"card-stack\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-cards",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-cards\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-features\"> is a timeline element that contains nested <div id=\"fc-1\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-features",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-features\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-share\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-share",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-share\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<section id=\"scene-outro\"> is a timeline element that contains nested <div id=\"outro-tagline\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#scene-outro",
+        "dataAttributes": {},
+        "sourceFile": "/Users/prathampandey/Desktop/zip/brag-output-2026-10-27-000430/composition/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <section id=\"scene-outro\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": false,
+    "errorCount": 8,
+    "warningCount": 9,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading s/oswald/v53/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUZiYA.woff2",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/oswald/v53/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUZiYA.woff2"
+      },
+      {
+        "code": "request_failed",
+        "severity": "error",
+        "message": "Failed to load s/oswald/v53/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUZiYA.woff2: net::ERR_ABORTED",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/oswald/v53/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUZiYA.woff2"
+      },
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading s/anton/v25/1Ptgg87GROyAm3Kz-C8CSKlv.woff2",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/anton/v25/1Ptgg87GROyAm3Kz-C8CSKlv.woff2"
+      },
+      {
+        "code": "request_failed",
+        "severity": "error",
+        "message": "Failed to load s/anton/v25/1Ptgg87GROyAm3Kz-C8CSKlv.woff2: net::ERR_ABORTED",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/anton/v25/1Ptgg87GROyAm3Kz-C8CSKlv.woff2"
+      },
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading s/jetbrainsmono/v18/tDbY2o-flEEny0FPP0889QxYe2C6.woff2",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/jetbrainsmono/v18/tDbY2o-flEEny0FPP0889QxYe2C6.woff2"
+      },
+      {
+        "code": "request_failed",
+        "severity": "error",
+        "message": "Failed to load s/jetbrainsmono/v18/tDbY2o-flEEny0FPP0889QxYe2C6.woff2: net::ERR_ABORTED",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/jetbrainsmono/v18/tDbY2o-flEEny0FPP0889QxYe2C6.woff2"
+      },
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading s/chivo/v18/va9I4kzIxd1KFoBv.woff2",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/chivo/v18/va9I4kzIxd1KFoBv.woff2"
+      },
+      {
+        "code": "request_failed",
+        "severity": "error",
+        "message": "Failed to load s/chivo/v18/va9I4kzIxd1KFoBv.woff2: net::ERR_ABORTED",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0,
+        "url": "https://fonts.gstatic.com/s/chivo/v18/va9I4kzIxd1KFoBv.woff2"
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-hook-slam\" is 0.18s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.18s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-hitme-tap\" is 0.01s but its slot (data-duration) is 0.50s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-card-swipe-1\" is 0.60s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.60s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-card-swipe-2\" is 0.60s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.60s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-fc-1\" is 0.11s but its slot (data-duration) is 0.50s — the slot is shortened to the media length when rendered. Set data-duration to ~0.11s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-fc-2\" is 0.11s but its slot (data-duration) is 0.50s — the slot is shortened to the media length when rendered. Set data-duration to ~0.11s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-fc-3\" is 0.11s but its slot (data-duration) is 0.50s — the slot is shortened to the media length when rendered. Set data-duration to ~0.11s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-share-fan\" is 0.72s but its slot (data-duration) is 1.00s — the slot is shortened to the media length when rendered. Set data-duration to ~0.72s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-wa-tap\" is 0.10s but its slot (data-duration) is 0.50s — the slot is shortened to the media length when rendered. Set data-duration to ~0.10s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "meme-capsule-brag",
+          "data-start": "0",
+          "data-width": "1920",
+          "data-height": "1080",
+          "data-duration": "30"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      }
+    ]
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 7,
+    "warningCount": 0,
+    "infoCount": 3,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 12.235,
+        "selector": "#card-2 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 831.22,
+          "top": 639.54,
+          "right": 945.77,
+          "bottom": 653.73,
+          "width": 114.55,
+          "height": 14.19
+        },
+        "containerSelector": "#card-1 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "text": "big_brain_time.png",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 831.22,
+          "y": 639.54,
+          "width": 114.55,
+          "height": 14.19
+        },
+        "firstSeen": 12.235,
+        "lastSeen": 14.749,
+        "occurrences": 16,
+        "heldMs": 2514.000000000001,
+        "times": [
+          12.235,
+          12.402,
+          12.57,
+          12.737,
+          12.905,
+          13.073,
+          13.24,
+          13.408,
+          13.575,
+          13.743,
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581,
+          14.749
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 12.235,
+        "selector": "#card-2 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1059.21,
+          "top": 639.98,
+          "right": 1075.18,
+          "bottom": 655.06,
+          "width": 15.97,
+          "height": 15.08
+        },
+        "containerSelector": "#card-1 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "text": "💾",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1059.21,
+          "y": 639.98,
+          "width": 15.97,
+          "height": 15.08
+        },
+        "firstSeen": 12.235,
+        "lastSeen": 14.749,
+        "occurrences": 16,
+        "heldMs": 2514.000000000001,
+        "times": [
+          12.235,
+          12.402,
+          12.57,
+          12.737,
+          12.905,
+          13.073,
+          13.24,
+          13.408,
+          13.575,
+          13.743,
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581,
+          14.749
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 13.911,
+        "selector": "#card-3 > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 925.2,
+          "top": 429.92,
+          "right": 998.8,
+          "bottom": 516.4,
+          "width": 73.6,
+          "height": 86.48
+        },
+        "containerSelector": "#keep-label",
+        "text": "🌀",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 925.2,
+          "y": 429.92,
+          "width": 73.6,
+          "height": 86.48
+        },
+        "firstSeen": 13.911,
+        "lastSeen": 14.581,
+        "occurrences": 5,
+        "heldMs": 669.9999999999999,
+        "times": [
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 13.911,
+        "selector": "#card-2 > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 917.6,
+          "top": 420.46,
+          "right": 994.4,
+          "bottom": 510.7,
+          "width": 76.8,
+          "height": 90.24
+        },
+        "containerSelector": "#keep-label",
+        "text": "🧠",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 917.6,
+          "y": 420.46,
+          "width": 76.8,
+          "height": 90.24
+        },
+        "firstSeen": 13.911,
+        "lastSeen": 14.581,
+        "occurrences": 5,
+        "heldMs": 669.9999999999999,
+        "times": [
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 13.911,
+        "selector": "#card-1 > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 910,
+          "top": 411,
+          "right": 990,
+          "bottom": 505,
+          "width": 80,
+          "height": 94
+        },
+        "containerSelector": "#keep-label",
+        "text": "😂",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 910,
+          "y": 411,
+          "width": 80,
+          "height": 94
+        },
+        "firstSeen": 13.911,
+        "lastSeen": 14.916,
+        "occurrences": 7,
+        "heldMs": 1005.0000000000008,
+        "times": [
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581,
+          14.749,
+          14.916
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 15,
+        "selector": "#card-3 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 820.78,
+          "top": 650.38,
+          "right": 931.02,
+          "bottom": 665.73,
+          "width": 110.24,
+          "height": 15.35
+        },
+        "containerSelector": "#card-2 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "text": "chaos_theory.jpg",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 820.78,
+          "y": 650.38,
+          "width": 110.24,
+          "height": 15.35
+        },
+        "firstSeen": 12.235,
+        "lastSeen": 17.933,
+        "occurrences": 36,
+        "heldMs": 5698,
+        "times": [
+          12.235,
+          12.402,
+          12.57,
+          12.737,
+          12.905,
+          13.073,
+          13.24,
+          13.408,
+          13.575,
+          13.743,
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581,
+          14.749,
+          14.916,
+          15,
+          15.084,
+          15.251,
+          15.419,
+          15.587,
+          15.754,
+          15.922,
+          16.089,
+          16.257,
+          16.425,
+          16.592,
+          16.76,
+          16.927,
+          17.095,
+          17.263,
+          17.43,
+          17.598,
+          17.765,
+          17.933
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 15,
+        "selector": "#card-3 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1067.38,
+          "top": 650.86,
+          "right": 1084.65,
+          "bottom": 667.17,
+          "width": 17.27,
+          "height": 16.31
+        },
+        "containerSelector": "#card-2 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "💾",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1067.38,
+          "y": 650.86,
+          "width": 17.27,
+          "height": 16.31
+        },
+        "firstSeen": 12.235,
+        "lastSeen": 17.933,
+        "occurrences": 36,
+        "heldMs": 5698,
+        "times": [
+          12.235,
+          12.402,
+          12.57,
+          12.737,
+          12.905,
+          13.073,
+          13.24,
+          13.408,
+          13.575,
+          13.743,
+          13.911,
+          14.078,
+          14.246,
+          14.413,
+          14.581,
+          14.749,
+          14.916,
+          15,
+          15.084,
+          15.251,
+          15.419,
+          15.587,
+          15.754,
+          15.922,
+          16.089,
+          16.257,
+          16.425,
+          16.592,
+          16.76,
+          16.927,
+          17.095,
+          17.263,
+          17.43,
+          17.598,
+          17.765,
+          17.933
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 15,
+        "selector": "#card-3 > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 917.69,
+          "top": 420.58,
+          "right": 994.45,
+          "bottom": 510.77,
+          "width": 76.76,
+          "height": 90.19
+        },
+        "containerSelector": "#card-2 > div:nth-of-type(1)",
+        "text": "🌀",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 917.69,
+          "y": 420.58,
+          "width": 76.76,
+          "height": 90.19
+        },
+        "firstSeen": 15,
+        "lastSeen": 15,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          15
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 15,
+        "selector": "#card-3 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 820.78,
+          "top": 650.38,
+          "right": 931.02,
+          "bottom": 665.73,
+          "width": 110.24,
+          "height": 15.35
+        },
+        "containerSelector": "#card-2",
+        "text": "chaos_theory.jpg",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 820.78,
+          "y": 650.38,
+          "width": 110.24,
+          "height": 15.35
+        },
+        "firstSeen": 15,
+        "lastSeen": 15,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          15
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 15,
+        "selector": "#card-3 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1067.38,
+          "top": 650.86,
+          "right": 1084.65,
+          "bottom": 667.17,
+          "width": 17.27,
+          "height": 16.31
+        },
+        "containerSelector": "#card-2 > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "💾",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1067.38,
+          "y": 650.86,
+          "width": 17.27,
+          "height": 16.31
+        },
+        "firstSeen": 15,
+        "lastSeen": 15,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          15
+        ]
+      }
+    ],
+    "duration": 30,
+    "samples": [
+      1.667,
+      5,
+      8.333,
+      11.667,
+      15,
+      18.333,
+      21.667,
+      25,
+      28.333
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 10,
+    "truncated": false
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.667,
+      8.333,
+      15,
+      21.667,
+      28.333
+    ],
+    "checked": 21,
+    "passed": 21
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 5,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"when_the_code_works.jpg\" (5 words) is on screen 0.10 s (±0.01 s), under its 1.50 s floor: hold it about 0.5 s + 0.3 s a word (2.00 s here) before it leaves or changes; see references/motion.md.",
+        "text": "when_the_code_works.jpg",
+        "selector": "#card-1 > div:nth-of-type(2) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1018.77,
+          "y": 624.1,
+          "width": 178.27999999999997,
+          "height": 46.26999999999998
+        },
+        "time": 14.805,
+        "words": 5,
+        "seconds": 0.102,
+        "floorSeconds": 1.5
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 42 text elements stay under it for 0.5 s or more, the smallest \"X\" at 8 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "X",
+        "selector": "#social-x > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 845.36,
+          "y": 710.73,
+          "width": 5.27,
+          "height": 8.68
+        },
+        "time": 25,
+        "times": [
+          3.375,
+          3.75,
+          4.125,
+          4.25,
+          8.625,
+          8.625,
+          9.25,
+          9.25,
+          9.875,
+          9.875,
+          10.5,
+          10.5,
+          12.375,
+          12.375,
+          12.375,
+          12.75,
+          12.75,
+          12.75,
+          12.75,
+          18.625,
+          18.625,
+          20.125,
+          20.125,
+          21.625,
+          21.625,
+          24,
+          24,
+          24.375,
+          24.625,
+          24.625,
+          24.75,
+          24.75,
+          24.875,
+          24.875,
+          25,
+          25,
+          25.25,
+          25.25,
+          25.375,
+          25.375,
+          25.625,
+          29
+        ],
+        "fontPx": 7.89,
+        "floorPx": 28,
+        "seconds": 3,
+        "elements": [
+          {
+            "selector": "#social-x > span:nth-of-type(1)",
+            "text": "X",
+            "fontPx": 7.89,
+            "time": 25,
+            "seconds": 3
+          },
+          {
+            "selector": "#social-fb > span:nth-of-type(1)",
+            "text": "Facebook",
+            "fontPx": 9.26,
+            "time": 24.875,
+            "seconds": 3.125
+          },
+          {
+            "selector": "#social-wa > span:nth-of-type(1)",
+            "text": "WhatsApp",
+            "fontPx": 9.5,
+            "time": 24.625,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#social-ig > span:nth-of-type(1)",
+            "text": "Instagram",
+            "fontPx": 10,
+            "time": 24.75,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#social-tg > span:nth-of-type(1)",
+            "text": "Telegram",
+            "fontPx": 10,
+            "time": 25.25,
+            "seconds": 2.75
+          },
+          {
+            "selector": "#social-dc > span:nth-of-type(1)",
+            "text": "Discord",
+            "fontPx": 10,
+            "time": 25.375,
+            "seconds": 2.625
+          },
+          {
+            "selector": "span.payload-tag",
+            "text": "PAYLOAD ATTACHED ✓",
+            "fontPx": 11,
+            "time": 24,
+            "seconds": 4
+          },
+          {
+            "selector": "#bonus-btn",
+            "text": "⚡ BONUS DROP",
+            "fontPx": 12,
+            "time": 4.125,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#triple-btn",
+            "text": "🎯 TRIPLE DROP",
+            "fontPx": 12,
+            "time": 4.25,
+            "seconds": 3.75
+          },
+          {
+            "selector": "span.file-info",
+            "text": "1 Image + Invite Link · HD",
+            "fontPx": 12,
+            "time": 24,
+            "seconds": 4
+          },
+          {
+            "selector": "#card-3 > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "chaos_theory.jpg",
+            "fontPx": 12.62,
+            "time": 12.375,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#streak-badge",
+            "text": "🔥 12",
+            "fontPx": 13,
+            "time": 3.75,
+            "seconds": 4.25
+          },
+          {
+            "selector": "#cta-like",
+            "text": "👍 LIKE",
+            "fontPx": 13,
+            "time": 12.75,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#cta-vault",
+            "text": "💎 VAULT",
+            "fontPx": 13,
+            "time": 12.75,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#cta-pin",
+            "text": "📌 PIN",
+            "fontPx": 13,
+            "time": 12.75,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#cta-share",
+            "text": "↗ SHARE",
+            "fontPx": 13,
+            "time": 12.75,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dispatch-label",
+            "text": "QUICK DISPATCH",
+            "fontPx": 13,
+            "time": 24.375,
+            "seconds": 3.625
+          },
+          {
+            "selector": "#card-2 > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "big_brain_time.png",
+            "fontPx": 13.17,
+            "time": 12.375,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#card-1 > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "when_the_code_works.jpg",
+            "fontPx": 13.72,
+            "time": 12.375,
+            "seconds": 2.625
+          },
+          {
+            "selector": "#more-options",
+            "text": "MORE OPTIONS ···",
+            "fontPx": 14,
+            "time": 25.625,
+            "seconds": 2.375
+          },
+          {
+            "selector": "div.social-icon.twitter",
+            "text": "𝕏",
+            "fontPx": 14.2,
+            "time": 25,
+            "seconds": 3
+          },
+          {
+            "selector": "#fc-1 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "Hand-screened. Zero slop.",
+            "fontPx": 16,
+            "time": 18.625,
+            "seconds": 4.375
+          },
+          {
+            "selector": "#fc-2 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "No accounts. No algorithms.",
+            "fontPx": 16,
+            "time": 20.125,
+            "seconds": 2.875
+          },
+          {
+            "selector": "#fc-3 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "6 social apps. One tap.",
+            "fontPx": 16,
+            "time": 21.625,
+            "seconds": 1.375
+          },
+          {
+            "selector": "div.social-icon.facebook",
+            "text": "f",
+            "fontPx": 16.67,
+            "time": 24.875,
+            "seconds": 3.125
+          },
+          {
+            "selector": "div.social-icon.whatsapp",
+            "text": "W",
+            "fontPx": 17.1,
+            "time": 24.625,
+            "seconds": 3.375
+          },
+          {
+            "selector": "span.app-title",
+            "text": "MEME CAPSULE",
+            "fontPx": 17.53,
+            "time": 3.375,
+            "seconds": 4.625
+          },
+          {
+            "selector": "div.social-icon.instagram",
+            "text": "I",
+            "fontPx": 18,
+            "time": 24.75,
+            "seconds": 3.25
+          },
+          {
+            "selector": "div.social-icon.telegram",
+            "text": "T",
+            "fontPx": 18,
+            "time": 25.25,
+            "seconds": 2.75
+          },
+          {
+            "selector": "div.social-icon.discord",
+            "text": "D",
+            "fontPx": 18,
+            "time": 25.375,
+            "seconds": 2.625
+          },
+          {
+            "selector": "#outro-play",
+            "text": "Available on Google Play",
+            "fontPx": 18,
+            "time": 29,
+            "seconds": 1
+          },
+          {
+            "selector": "#line-1",
+            "text": "CHECKING REDDIT RELAY...",
+            "fontPx": 20,
+            "time": 8.625,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#line-1 > span:nth-of-type(2)",
+            "text": "[OK]",
+            "fontPx": 20,
+            "time": 8.625,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#line-2",
+            "text": "HARVESTING D1 SHARDS...",
+            "fontPx": 20,
+            "time": 9.25,
+            "seconds": 2.75
+          },
+          {
+            "selector": "#line-2 > span:nth-of-type(2)",
+            "text": "[3,847 FOUND]",
+            "fontPx": 20,
+            "time": 9.25,
+            "seconds": 2.75
+          },
+          {
+            "selector": "#line-3",
+            "text": "DECRYPTING CAPSULE...",
+            "fontPx": 20,
+            "time": 9.875,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#line-3 > span:nth-of-type(2)",
+            "text": "[READY]",
+            "fontPx": 20,
+            "time": 9.875,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#line-4",
+            "text": "DEPLOYING MEME...",
+            "fontPx": 20,
+            "time": 10.5,
+            "seconds": 1.5
+          },
+          {
+            "selector": "#line-4 > span:nth-of-type(2)",
+            "text": "[💊 DISPENSED]",
+            "fontPx": 20,
+            "time": 10.5,
+            "seconds": 1.5
+          },
+          {
+            "selector": "#fc-1 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "5,000+ CURATED MEMES",
+            "fontPx": 24,
+            "time": 18.625,
+            "seconds": 4.375
+          },
+          {
+            "selector": "#fc-2 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "ZERO TRACKING",
+            "fontPx": 24,
+            "time": 20.125,
+            "seconds": 2.875
+          },
+          {
+            "selector": "#fc-3 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "INSTANT SHARE",
+            "fontPx": 24,
+            "time": 21.625,
+            "seconds": 1.375
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"ONE TAP. ONE MEME.ZERO FLUFF.\" (6 words) is on screen 1.83 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "ONE TAP. ONE MEME.ZERO FLUFF.",
+        "selector": "#outro-tagline",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 546.31,
+          "y": 398.42,
+          "width": 827.3699999999999,
+          "height": 170.76000000000005
+        },
+        "time": 28.172,
+        "words": 6,
+        "seconds": 1.832,
+        "floorSeconds": 2
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"MEME CAPSULE 💊\" (2 words) is on screen 1.33 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "MEME CAPSULE 💊",
+        "selector": "#outro-brand",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 738.28,
+          "y": 596.3,
+          "width": 443.4200000000001,
+          "height": 47
+        },
+        "time": 28.672,
+        "words": 2,
+        "seconds": 1.332,
+        "floorSeconds": 2
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 240
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
