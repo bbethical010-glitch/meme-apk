@@ -15,7 +15,7 @@
 > **Official App Email (User Support & Marketing):** `support@memecapsule.wtf`  
 > **Official Social Media:**  
 > Instagram: https://www.instagram.com/capsule.meme/ | X: https://x.com/memecapsule_ | Threads: https://www.threads.com/@capsule.meme  
-> **Last Master Synchronization:** September 26, 2026   
+> **Last Master Synchronization:** December 13, 2026   
 
 ---
 
@@ -127,9 +127,9 @@ Modern internet culture is trapped inside social media feeds (Instagram, TikTok,
    - Visitors explore an authentic live drop preview simulator powered by an upfront 10-meme FIFO prefetch buffer. After 10 drops, a conversion lockout bumper prompts Google Play app installation with UTM campaign tracking.
    - Visitors can tilt 3D interactive phone mockups showcasing real WebP screenshots, open a full-resolution lightbox zoom modal, review technical breakdowns under Section 04.5 "Under the Hood", explore the brand overview and official channels on `/about`, and consult the FAQ.
 3. **Internal Backend Flow:**
-   - Unreviewed memes ingested into Cloudflare D1 and R2 storage are assigned `status = 'archived'`, `is_active = 0`, and `curation_status = NULL` (Uncurated Backlog).
-   - Human curators review memes in `/curate` using Layer 0 keyboard shortcuts (`K` Keep, `E` Exclude, `D` Duplicate, `L` Review Later).
-   - Divergent judge votes surface in the SuperAdmin Command Center. ONLY memes authoritatively resolved as `keep` become `ACTIVE` (`status = 'active'`, `is_active = 1`, `curation_status = 'keep'`) and eligible for public capsule drops; rejected memes are strictly isolated under `curation_status = 'excluded'`.
+   - Newly ingested memes enter via `intakeMeme()` into Cloudflare R2 and D1 as `corpus_status = 'draft'` (`is_active = 0`).
+   - Verified `draft` memes are pre-evaluated by the sole active AI Judge (`ai-judge` / `user-judge4`; Judge 5 retired in Migration 027) and promoted via `transitionMeme()` into `corpus_status = 'archive'` (`human_ready`), awaiting human review.
+   - Human Judges (Judges 1–3) independently vote in `/curate`; `2:1`/`3:0` consensus or SuperAdmin arbitration settles memes into `active` (`is_active = 1`, eligible for public Capsule drops), `excluded` (7-day grace period before R2+D1 purge), or `conflict` (1:1:1 splits routed to SuperAdmin).
 
 ### Q6: What are all of its major features?
 - **Single-Tap Capsule Dispenser:** Discrete random meme delivery with zero feed or scroll.
@@ -151,9 +151,9 @@ Modern internet culture is trapped inside social media feeds (Instagram, TikTok,
 - **Dedicated About Page (`/about`):** Entity definition, quick facts grid, official verified social channels (`AboutOfficialChannels`), and download CTA (Press Kit copy/asset section removed for future redesign).
 - **Google AdMob & AdSense Monetization:** Mobile interstitial ads on natural screen transitions (shifting between Vault, Settings, Mood Boards, Home with 30s cooldown) + rewarded ads for bonus drops; web banner ad unit `meme1` (`slot 6291908699`, `ca-pub-2093403233028868`).
 - **Pro Tier In-App Purchase:** One-time upgrade (`remove_ads_forever` via `@capgo/native-purchases`) unlocking Zero Ads, Unlimited Vault, and permanent Triple Drop access.
-- **Multi-Judge Consensus & SuperAdmin Arbitration:** Human curation engine (`/curate`) with Layer 0 keyboard navigation and binding consensus arbitration.
-- **3-Tier D1 Status Partitioning (Migration 012):** Explicit separation of Active Capsule (111), Superadmin Excluded (53), and Uncurated Backlog (4,947) across database, APIs, and `/admin` UI.
-- **Admin Control Panel & SQL Runner (`/admin`):** Grouped Collection/Curation/Operations navigation, 5-metric top stats bar, dedicated `[EXCLUDED]` filter tab, R2 binary uploads, R2-to-D1 sync, SQL Playground, Push Notifications, responsive keyboard-accessible sidebar controls, and durable bulk image intake. The legacy Admin Analytics and Admin AI Categorisation views were retired in Phase 3; their retained backend contracts are separate from Android telemetry and notification workers.
+- **Multi-Judge Consensus & SuperAdmin Arbitration:** Three-human majority consensus (`Judges 1–3`) in `/curate` backed by sole advisory AI Judge (`ai-judge` / `user-judge4`), inspectable `/curate/failures` retry modal, and binding SuperAdmin arbitration on splits.
+- **5-State Corpus Restructure v2 (Migrations 029–033):** Strictly enforced mutually exclusive lifecycle (`draft`, `archive`, `active`, `conflict`, `excluded`) governed by `functions/_shared/corpus.ts::transitionMeme()` and `functions/_shared/intake.ts::intakeMeme()`, plus Machine 7 R2 ghost-row reconciliation.
+- **Admin Control Panel & SQL Runner (`/admin`):** Grouped Collection/Curation/Operations navigation, unified 5-state corpus breakdown cards (`CorpusCategoryCards`), dedicated `[EXCLUDED]` filter tab, R2-to-D1 pagination sync, SQL Playground, Push Notifications, rolling 1,000-meme batch Google Drive intake & AI Curator controls (**currently globally hard-paused via `AUTOMATIONS_GLOBALLY_PAUSED = true`**), and Live Notifications & Automation Logs.
 - **Token-Gated Safety Moderation (`/reports`):** Ingestion of user-flagged content (`POST /api/report`) with one-click soft-archival and `content_blacklist` enforcement.
 - **Multimodal AI Pre-Curator Loop (`/ai-judge`):** Gemini Vision and Python NVIDIA NIM Llama 3.2 11B Vision pipeline categorizing humor mechanisms, topics, and safety.
 
@@ -974,6 +974,12 @@ Located in `functions/api/contact.ts` and `src/components/ContactForm.tsx`:
    - `public/sitemap.xml`: Cleaned of fragment URLs (e.g. `/#features`), listing exclusively 200 OK standalone prerendered URLs (`/`, `/how-it-works`, `/faq`, `/about`, `/team`, `/privacy`) with accurate `<lastmod>` timestamps.
    - Elimination of SPA 404 redirect dependency through comprehensive static prerender files for all routes.
 
+### 4.11 v3.9 Vertical Reels Promo ("One meme's day", 2026-12-12)
+- **Output:** `reel-v39-2026-12-12/`: `reel.mp4` (1080x1920, 19.4s, 30fps, -13.6 LUFS, cover baked as frame 0), `cover.jpg`, `share-copy.txt` (Reels caption listing the v3.9 features), editable film `film/index.html` (motionmaxxing runtime), `film/NOTE.md` (gates + sources), `film/build-audio.sh`.
+- **Concept:** a fast-scrolling feed jams on the HIT ME slab; the press turns the slab into the meme card; one real meme then shows the v3.9 features: the reaction dock (💀), the Vault phone gallery + swipe preview/filmstrip, MORE → SHARE → WhatsApp, and the new slim branded share header (3.28), which grows into the end lockup ("FREE ON GOOGLE PLAY").
+- **Sources:** real memes from `/api/random-meme` (2 crude ones excluded); UI rebuilt in HTML from the APK's `App.tsx`, `ShareModal.tsx` (icons/colours), `VaultPreviewSheet.tsx` and `shareBrandedImage.ts` tokens, cross-checked against the 2026-12-06 captures; Anton throughout. Music: bundled ende.app "Business Moves vol. 9". One Kokoro `af_heart` VO line on the hook: "Your feed never ends. This one does." ("does" lands on the HIT ME press).
+- **Claims:** no library-size numbers, no "no ads", no version text on screen; "what's new" lives in the caption.
+
 ---
 
 ## 5. PART C: DEVELOPER / INTERNAL BACKEND & EDGE INFRASTRUCTURE
@@ -989,103 +995,74 @@ The backend is completely serverless, deployed on Cloudflare Pages (`https://mem
 - **`/api/cat/*` & `/api/curate/*`**: Authenticated endpoints serving the multi-judge curation system.
 - **`/api/admin/*`**: Token-protected administrative endpoints for storage syncing, SQL execution, retained analytics management, and durable bulk intake (`/api/admin/ingestion/*`).
 
-### 5.2 Cloudflare D1 Database Schemas & 3-Tier Partitioning Architecture (Migration 012)
-Meme Capsule uses Cloudflare D1 (serverless SQLite). The repository schema has evolved through additive migrations to `025` (`d1/migrations/`). Migration `025_durable_meme_ingestion.sql` adds durable batch, item, and independent Judge 4/5 advisory-evaluation state without changing the publication gate.
+### 5.2 Cloudflare D1 Database Schemas & 5-State Mutually Exclusive Corpus (Migrations 000–033)
+Meme Capsule uses Cloudflare D1 (serverless SQLite). The repository schema has evolved through additive migrations up to `033` (`000_complete_setup.sql` through `033_bot_schedules_and_rolling_batches.sql`), establishing a strictly mutually exclusive **5-State Corpus Architecture** (`Migration 029`), Single-AI-Judge transition (`Migration 027`), durable rolling batch ingestion (`Migrations 025, 028, 031–033`), Android analytics (`Migrations 015–021`), and notification rotation snapshots (`Migrations 021–024, 026, 030`).
 
-#### The 3-Tier Partitioning Architecture (`curation_status`):
-To prevent mixing rejected memes with uncurated backlog items, Migration 012 introduced the `curation_status` column on the `memes` table:
+#### The 5-State Mutually Exclusive Corpus (`corpus_status`):
+All transitions must execute through the single authoritative state writer (`functions/_shared/corpus.ts::transitionMeme`) and intake entrypoint (`functions/_shared/intake.ts::intakeMeme`), statically verified by `scripts/check-state-writers.ts` (`TOTAL = draft + archive + active + conflict + excluded`):
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                            TOTAL CORPUS (5,111)                             │
-├─────────────────────────┬─────────────────────────┬─────────────────────────┤
-│    ACTIVE (KEEP)        │      EXCLUDED           │     ARCHIVED (BACKLOG)  │
-│       111 Memes         │       53 Memes          │       4,947 Memes       │
-├─────────────────────────┼─────────────────────────┼─────────────────────────┤
-│ • status: 'active'      │ • status: 'archived'    │ • status: 'archived'    │
-│ • is_active: 1          │ • is_active: 0          │ • is_active: 0          │
-│ • curation_status: keep │ • curation_status: excl │ • curation_status: NULL │
-│ • Eligible for Public   │ • Ineligible for Public │ • Ineligible for Public │
-│   Capsule drops         │ • Admin-visible (Red)   │ • Awaiting curator rev. │
-└─────────────────────────┴─────────────────────────┴─────────────────────────┘
-```
+- **`draft`**: Newly uploaded/synced memes awaiting verified hashing and `ai-judge` pre-evaluation (`is_active = 0`).
+- **`archive`**: Verified memes that completed AI evaluation (`human_ready`), awaiting Human Judges 1–3 (`is_active = 0`).
+- **`active`**: Memes approved by human majority (`2:1` / `3:0` Keep) or SuperAdmin resolution (`is_active = 1`, eligible for public Capsule drops).
+- **`conflict`**: True `1:1:1` human splits or diverging duplicate targets routed exclusively to SuperAdmin arbitration (`is_active = 0`).
+- **`excluded`**: Rejected or majority-excluded memes held for a 7-day grace period (`purge_at`) before R2+D1 purge (`is_active = 0`).
 
 #### Core Database Tables:
 1. **`memes` (Core Media Catalog):**
-   - `id` (TEXT PRIMARY KEY): Unique identifier.
-   - `url` (TEXT): Public URL in Cloudflare R2.
-   - `storage_path` (TEXT NOT NULL UNIQUE): R2 storage key.
-   - `category` (TEXT): Primary humor category.
-   - `tags` (TEXT): JSON array of string tags.
-   - `rarity` (TEXT): Drop rarity (`Common`, `Rare`, `Epic`, `Legendary`).
-   - `status` (TEXT): Lifecycle state (`active`, `archived`, `draft`).
-   - `is_active` (INTEGER): Public delivery flag (1 = active, 0 = inactive).
-   - `curation_status` (TEXT DEFAULT NULL): Explicit editorial status (`keep`, `excluded`, `duplicate`, `review_later`, or `NULL` for uncurated backlog). Added in Migration 012.
-   - `random_key` (REAL): Indexed random selection helper (`abs(random()) / 9223372036854775807.0`).
-   - `likes_count`, `shown_count`, `share_count` (INTEGER).
+   - `id` (TEXT PRIMARY KEY), `image_url`, `storage_path`, `source_link`, `category`, `tags`, `rarity` (`Common`, `Rare`, `Legendary`), `status`, `corpus_status` (`draft`, `archive`, `active`, `conflict`, `excluded`), `content_hash`, `excluded_at`, `purge_at`, `exclusion_reason`, `is_nsfw`, `nsfw_flagged_by`, `is_active`, `random_key`.
 2. **`meme_curation` (Judge Consensus Votes):**
-   - `id` (INTEGER PRIMARY KEY AUTOINCREMENT), `meme_id` (TEXT), `curator_id` (TEXT), `corpus_status` (TEXT: `keep`, `excluded`, `duplicate`, `review_later`), `topics` (TEXT JSON), `tone` (TEXT), `humour_mechanisms` (TEXT JSON), `curator_note` (TEXT), `created_at` (DATETIME).
-3. **`meme_curation_final` (SuperAdmin Authoritative Resolutions):**
-   - `meme_id` (TEXT PRIMARY KEY), `corpus_status` (TEXT: `keep` or `excluded`), `resolved_by` (TEXT), `resolved_at` (DATETIME). Currently holds **111 keep** and **53 excluded** decisions (164 total).
-4. **`cat_users` (Curator Accounts):**
-   - `username` (TEXT PRIMARY KEY), `password_hash` (SHA-256), `role` (`judge` or `superadmin`), `is_active` (INTEGER).
-5. **`meme_reports` (Content Moderation Queue):**
-   - `id` (INTEGER PRIMARY KEY AUTOINCREMENT), `meme_id` (TEXT), `reason` (TEXT), `details` (TEXT), `status` (`pending`, `resolved`, `dismissed`), `created_at` (DATETIME).
-6. **`content_blacklist` (Global Ban Registry):**
-   - `meme_id` (TEXT PRIMARY KEY), `reason` (TEXT), `created_at` (DATETIME).
-7. **`meme_events` & `meme_analytics` (Telemetry & Rankings):**
-   - Event queue and aggregated engagement/virality metrics.
+   - `id`, `meme_id`, `user_id`, `corpus_status` (`keep`, `excluded`, `duplicate`), `duplicate_of`, `topics` (JSON), `tone`, `humour_mechanisms` (JSON), `curator_note`, `reviewed_at`.
+3. **`meme_curation_final` (SuperAdmin / Majority Authoritative Resolutions):**
+   - `meme_id` (TEXT PRIMARY KEY), `corpus_status` (`keep` or `excluded`), `resolved_by`, `resolved_at`. Public delivery endpoints require `corpus_status = 'active'`, `is_active = 1`, and `f.corpus_status = 'keep'`.
+4. **`cat_users` & `cat_sessions` (Curator Accounts & 8h Sessions):**
+   - Stores Human Judges (`user-judge1`, `user-judge2`, `user-judge3`), sole active AI Judge (`user-judge4` / username `ai-judge`; `user-judge5` retired in Migration 027), and `superadmin`.
+5. **`ingestion_batches`, `ingestion_jobs`, `ingestion_ai_evaluations` (Durable Rolling Batches & AI Queue):**
+   - Tracks idempotent uploads, rolling `1,000`-meme Drive batches (`batch_kind = 'rolling_drive'`, `max_items = 1000`, `batch_sealed`), single-AI `judge4` evaluation results/errors, and `human_ready` promotion.
+6. **`drive_ingestion_config`, `drive_file_ledger`, `bot_schedules`, `admin_notifications`, `system_event_logs` (Migrations 026, 031–033):**
+   - Stores Drive source folder config, shortcode/SHA-256 ledger (`_Uploaded_Memes` / `_Duplicates_Skipped`), non-overlapping bot lease locks & countdowns, and structured admin alerts. (**Note:** Automated intake, Drive bridge, and AI Curator triggers are currently globally hard-paused via `AUTOMATIONS_GLOBALLY_PAUSED = true` so pollers consume `0` D1 reads/writes until re-enabled by the owner.)
+7. **`meme_force_removals`, `meme_purge_log`, `meme_state_log`, `corpus_maintenance_runs` (Immutable Audit & Purge Logs):**
+   - Records every state transition, irreversible Force Remove / Machine 7 R2 ghost purge, and scheduled maintenance run.
+8. **`meme_reports` & `content_blacklist` (Safety Moderation):**
+   - User-reported memes (`pending`, `resolved`, `dismissed`) and banned content registry.
+9. **`android_analytics_events`, `android_analytics_daily_summary`, `android_live_minute`, `android_live_hourly`, `android_live_presence`, `notification_tokens`, `notification_schedules`, `notification_content_files`, `notification_delivery_runs`:**
+   - Isolated consented Android telemetry, index-optimized rollups (PR #24 / `a72d600`), deletion audits, and timezone-aware FCM push scheduling with non-repeating R2 content rotation.
 
 ### 5.3 Object Storage & Media Delivery (Cloudflare R2 Bucket `memes`)
 - Media assets (WebP, JPEG, PNG, GIF, MP4) reside in Cloudflare R2 bucket `memes`.
 - Serves content publicly with **zero egress bandwidth charges**, edge caching, and high availability.
 
-### 5.4 Multi-Judge Consensus, AI-Judgement Review & Layer 0 Keyboard Curation (`/curate`, `/categorise`)
-Designed for rapid, high-volume evaluation. Curators (Judges 1, 2, 3) review memes pre-evaluated by offline AI models (AI Judges 4 & 5):
+### 5.4 Multi-Judge Consensus, Single-AI Advisory Review & Layer 0 Keyboard Curation (`/curate`, `/categorise`)
+Designed for rapid, high-volume evaluation. Human curators (Judges 1, 2, 3) review `archive` memes pre-evaluated by the sole active AI Judge (`ai-judge` / `user-judge4`; Judge 5 permanently retired in Migration 027):
 
-**AI-Judgement Review Workflow for Human Judges (Judges 1, 2, 3):**
-- **State A (AI Consensus):** When AI Judge 4 and AI Judge 5 agree (both Keep or both Exclude), the human judge can press `Space` or `Enter` to fast-approve the consensus in a single stroke. If taxonomy details differ, pressing `4` adopts Judge 4, pressing `5` adopts Judge 5, or `Space/Enter` adopts Judge 4 by default.
-- **State B (AI Disagreement):** When AI Judge 4 and AI Judge 5 reach conflicting conclusions, both decisions are displayed side-by-side with hotkeys: `4` (Adopt Judge 4), `5` (Adopt Judge 5), or `O` (Manual Override).
-- **Single AI Ready:** When only one AI has completed evaluation, human judges can press `Space` or `Enter` to instantly adopt the available evaluation without roadblock.
-- **Authoritative Single-Judge Finality (`POST /api/curate/approve`):** Any single human judge adoption or manual approval is authoritative and immediately final: it writes to `meme_curation`, writes to `meme_curation_final`, and synchronizes `memes` (`is_active`, `status`, `curation_status`, `tags`, `category`) in an atomic transaction. Memes do not require SuperAdmin arbitration.
-- **Force Remove (`Shift+Delete` / `POST /api/curate/force-remove`):** For non-meme / invalid media in the corpus, pressing `Shift+Delete` or clicking `FORCE REMOVE` permanently vanishes the file from R2 media storage and purges all records across D1 tables (`memes`, `meme_curation`, `meme_curation_final`, `ai_curation_predictions`, etc.). This destructive action is non-undoable.
+**AI-Judgement Advisory Workflow for Human Judges (Judges 1, 2, 3):**
+- **Unified AI Advisory Adoption:** When `judge4` (`ai-judge`) has pre-evaluated an `archive` meme, human judges press `Space` / `Enter` on desktop (or swipe left/right on mobile) to adopt the recommendation, or press `O` / `[OVERRIDE]` to enter manual Layer 0 classification.
+- **Strict Role Division:** `ai-judge` provides advisory pre-evaluations on `draft` queues only (`Draft Queue` & `Batches Queue`) and promotes passing memes cleanly into `archive`. It **never** pushes conflicts or blockers onto the SuperAdmin dashboard. Failed AI evaluations are captured in `ingestion_ai_evaluations` and inspected/retried via `GET/POST /api/curate/failures`.
+- **Three-Human Majority Consensus (`POST /api/curate/approve`):** Human Judges 1–3 cast blind independent ballots; `2:1` / `3:0` consensus finalizes into `meme_curation_final` and transitions `memes.corpus_status` to `active` or `excluded` via `transitionMeme()`. True `1:1:1` splits transition to `conflict` for SuperAdmin resolution.
+- **Force Remove (`Shift+Delete` / `Shift+X` / `POST /api/curate/force-remove`):** Permanently purges the R2 object, cascades deletions across dependent D1 child tables via `purgeMeme()`, and logs an immutable audit row in `meme_force_removals` and `meme_purge_log`.
 - **Layer 0 Keyboard Curation (Override Mode `[O]`):**
-  - `K`: **Keep** (Approved for public delivery).
-  - `X`: **Exclude** (Archived; hidden from public drops).
+  - `K`: **Keep** (Approve for consensus).
+  - `X` / `E`: **Exclude** (Reject for consensus).
   - `D`: **Duplicate** (Flag as duplicate with target ID).
-  - `R`: **Review Later** (Deferred to secondary review queue).
   - `1-9, 0, -, =`: Toggle topic taxonomy (Max 3).
   - `Q, W, E, A, S, F`: Select humor tone (1 dominant).
   - `Z, C, V, B, N, M, J, P, O`: Select humor mechanisms (Max 2).
-  - `Space / Enter`: Save & Advance.
+  - `Space / Enter`: Adopt / Save & Advance (guarded by keyset cursoring & `pendingApprovalIdsRef` non-repeat protection).
   - `Esc`: Return from manual override to AI review view.
   - `Cmd/Ctrl + Z` or `U`: Instant undo last curation decision.
 
-
 ### 5.5 SuperAdmin Arbitration & Authoritative Active Synchronization
-When judges diverge in their votes, the meme surfaces in the **SuperAdmin Command Center**:
-- **Authoritative Keep (`corpus_status = 'keep'`)**: Automatically activates the meme in `memes` (`status = 'active'`, `is_active = 1`, `curation_status = 'keep'`), registering it in the live public spawn pool (111 memes).
-- **Authoritative Excluded (`corpus_status = 'excluded'`)**: Sets the meme to `status = 'archived'`, `is_active = 0`, and `curation_status = 'excluded'`, permanently isolating it from public drops while preserving it for audit (53 memes).
-- **SuperAdmin KPI Metrics**: The Superadmin dashboard displays `111 ACTIVE / 5111 (164 RESOLVED)` with a dedicated badge for `53 EXCL`.
-- **Public Spawn Gating**: The public delivery APIs (`/api/random-meme`, `/api/daily-meme`) strictly require an inner join on `meme_curation_final` with `corpus_status = 'keep'`, ensuring unfinalized or excluded memes can never enter user capsule drops.
+When Judges 1–3 reach a `1:1:1` split or diverging duplicate targets, the meme surfaces in the **SuperAdmin Command Center** (`corpus_status = 'conflict'`):
+- **Shared Canonical Counters (`CorpusCategoryCards` / `useCorpusSummary`):** Displays identical live 5-state counts (`DRAFT`, `ARCHIVE`, `ACTIVE`, `CONFLICT`, `EXCLUDED`) across both Admin Console and SuperAdmin Dashboard, tracking all 4 configured judges (`Judges 1–3` + `ai-judge`), Exclude votes, and Force Removals.
+- **Public Spawn Gating:** Public delivery APIs (`/api/random-meme`, `/api/memes/random`, `/api/daily-meme`, `/api/catalog`) strictly enforce `corpus_status = 'active'`, `is_active = 1`, and `INNER JOIN meme_curation_final f ON m.id = f.meme_id WHERE f.corpus_status = 'keep'`.
 
-### 5.6 Admin Console, 5-Metric Status Bar & SQL Runner (`/admin`)
+### 5.6 Admin Console, Unified Corpus Summary & Drive Control (`/admin`)
 Token-protected control center (`ADMIN_API_TOKEN`):
-- **Grouped Navigation:** Collection (`Meme Vault`, `Add Memes`), Curation links (`Human Curation`, `AI Judge Workflow`, `Reports / Moderation`), and Operations (`Push Notifications`, `SQL Playground`, local drafts, and R2 sync).
-- **Responsive Sidebar:** Desktop collapse to an icon rail with hover/focus expansion, accessible labels/tooltips and pin/toggle control; mobile drawer with an accessible overlay. The legacy Admin Analytics and Admin AI Categorisation React views remain removed while their backend contracts are preserved.
-- **Phase 4 Bulk Intake:** Add Memes accepts up to 50 images by multi-select or drag/drop, previews and validates them, generates stable SHA-256 intake IDs, warns about duplicate content, and uploads with bounded concurrency. Durable batch/job/evaluation state survives refreshes; failed items can be retried without publishing content.
-- **Private Intake Gate:** Migration `025` stores archived/inactive intake metadata, upload recovery state, independent Judge 4/5 advisory evaluations, leases, and retries. New intake items become visible to human curators only at `human_ready` after both advisory evaluations succeed. AI never writes human ballots or final keeps.
-- **Top Stats Bar:** Displays 5 distinct metrics:
-  - `TOTAL`: **5111**
-  - `ACTIVE`: **111**
-  - `EXCLUDED`: **53** (High-contrast red card `#FF3B30`)
-  - `ARCHIVED`: **4947** (Uncurated backlog)
-  - `DRAFTS`: **0**
-- **Filter Tabs:** Includes `EXCLUDED (53)` filter tab alongside `ALL (5111)`, `ACTIVE (111)`, `ARCHIVED (4947)`, and `DRAFT (0)`.
-- **Row Presentation:** Excluded memes display a high-visibility red `EXCLUDED` badge and strikethrough title.
-- **R2 Storage Sync:** Scans R2 bucket, identifies unindexed media files, and inserts them into D1 as new meme candidates.
-- **SQL Runner:** Allows administrators to execute raw SQLite queries directly against D1 with safety guards.
-- **Retained Backend Analytics:** Legacy Admin analytics recalculation and query endpoints remain available for compatibility, but the former Admin Analytics React view is no longer mounted. Android telemetry, privacy/deletion APIs, live readers, notification delivery, and scheduled workers remain active.
+- **Grouped Navigation:** Collection (`Meme Vault`, `Add Memes`), Curation links (`Human Curation`, `AI Judge Workflow`, `Reports / Moderation`), and Operations (`Push Notifications`, `Scheduled Drops`, `Notifications & Logs`, `SQL Playground`, local drafts, and R2 sync).
+- **Add Memes — Drive Automation Control & Manual Bulk Intake (`DriveAutomationPanel.tsx`, `BulkIngestionWorkspace.tsx`):**
+  - Supports automated Google Drive collection via Google Apps Script Bridge (`drive-bridge.ts`) packing validated new memes into rolling `1,000`-meme batches (`rollingBatch.ts`) and GitHub Actions AI Judge runner (`autonomous-curator.yml`), plus manual drag/drop bulk upload (up to 50 files per browser batch, IndexedDB blob recovery).
+  - **Currently Hard-Paused:** Scheduled cron, Apps Script bridge uploads, and automatic AI Curator triggers are globally hard-paused (`AUTOMATIONS_GLOBALLY_PAUSED = true`, returning `paused: true` / `HTTP 423` before touching D1) until explicitly re-enabled by the owner.
+- **Machine 7 Ghost Row Purge & Paginated R2 Sync:** Full R2 cursor pagination (`/api/admin/sync-r2`) with unhashed draft verification and `[🔥 PURGE GHOST ROWS]` (`/api/admin/corpus/reconcile-r2`) to cascade-clean missing-media rows cleanly.
+- **SQL Runner & Live Telemetry Logs:** Token-protected raw SQLite execution (`POST /api/admin/sql`) plus centralized `system_event_logs` and `admin_notifications` tabs.
 
 ### 5.7 Token-Gated Safety Moderation & Blacklisting (`/reports`)
 Standalone, token-protected dashboard rendering directly from `functions/reports.ts`:
@@ -1170,16 +1147,16 @@ All three codebases share a unified **Neo-Brutalist Cyber-Arcade** design langua
 | **Promo Web (`.wtf`)** | Google AdSense Unit `meme1` | `[IMPLEMENTED]` | `AdBanner.tsx` (`slot 6291908699`, deferred load) |
 | **Promo Web (`.wtf`)** | Deterministic Static Prerender (6 Routes) | `[IMPLEMENTED]` | `vite-plugin-prerender` + per-route SEO injection |
 | **Edge Backend** | Serverless Edge API on Cloudflare Pages | `[IMPLEMENTED]` | `functions/api/random-meme.ts`, `daily-meme.ts`, etc. |
-| **Edge Backend** | Cloudflare D1 SQLite Database (additive migrations through 025)| `[IMPLEMENTED LOCALLY]` | `d1/migrations/` (025 adds durable bulk intake; production rollout pending) |
-| **Edge Backend** | 3-Tier Status Partitioning (Migration 012) | `[IMPLEMENTED]` | `curation_status`: 111 Keep, 53 Excluded, 4,947 Backlog |
-| **Edge Backend** | Cloudflare R2 Media Bucket (`env.BUCKET`) | `[IMPLEMENTED]` | `wrangler.toml`, zero egress public CDN |
-| **Edge Backend** | Multi-Judge Consensus Portal (`/curate`) | `[IMPLEMENTED]` | `src/curate/CurateApp.tsx` (Layer 0 keyboard shortcuts) |
+| **Edge Backend** | Cloudflare D1 SQLite Database (`000`–`033` migrations) | `[IMPLEMENTED]` | `d1/migrations/` (5-state corpus, single AI judge, rolling batches, Drive ledger, analytics) |
+| **Edge Backend** | 5-State Mutually Exclusive Corpus & Single Writer | `[IMPLEMENTED]` | `functions/_shared/corpus.ts`, `intake.ts`, `scripts/check-state-writers.ts` |
+| **Edge Backend** | Cloudflare R2 Media Bucket (`env.MEMES_BUCKET`) | `[IMPLEMENTED]` | `wrangler.toml`, zero egress public CDN |
+| **Edge Backend** | Multi-Judge Consensus Portal (`/curate`) | `[IMPLEMENTED]` | `src/curate/CurateApp.tsx` (3 Human Judges + 1 AI Judge `ai-judge`) |
 | **Edge Backend** | SuperAdmin Arbitration Dashboard | `[IMPLEMENTED]` | `src/curate/super/CurateSuperDashboard.tsx` |
-| **Edge Backend** | Admin Console with 5 Stats Cards (`/admin`)| `[IMPLEMENTED]` | `src/admin/AdminApp.tsx` (Total, Active, Excl, Arch, Draft)|
-| **Edge Backend** | Admin Phase 3 navigation and retired legacy views | `[IMPLEMENTED]` | `src/admin/AdminApp.tsx`, `src/admin/admin.css`; legacy Admin Analytics/AI UI removed while backend contracts remain |
-| **Edge Backend** | Durable Bulk Image Intake (`/admin`)| `[IMPLEMENTED LOCALLY]` | `src/admin/BulkIngestionWorkspace.tsx`, `functions/api/admin/ingestion/*`, migration 025 |
+| **Edge Backend** | Admin Console, Shared 5-State Cards & Notifications (`/admin`)| `[IMPLEMENTED]` | `src/admin/AdminApp.tsx`, `CorpusCategoryCards.tsx`, `AutomationLogsTab.tsx` |
+| **Edge Backend** | Durable Rolling 1k Batches, Drive Bridge & AI Bot | `[PAUSED BY OWNER]` | `drive-bridge.ts`, `bot-status.ts`, `autonomous-curator.yml` (`AUTOMATIONS_GLOBALLY_PAUSED = true`) |
+| **Edge Backend** | Analytics D1 Read Budget Optimization (PR #24) | `[IMPLEMENTED]` | Direct `received_at` indexes, rollup today totals, 300s `ANALYTICS_KV` TTL |
 | **Edge Backend** | Token-Gated Moderation Dashboard (`/reports`)| `[IMPLEMENTED]` | `functions/reports.ts` (Archive & Blacklist actions) |
-| **Edge Backend** | Multimodal AI Pre-Curator Loop (`/ai-judge`)| `[IMPLEMENTED]` | Gemini Vision API & NVIDIA NIM Llama 3.2 Vision runner |
+| **Edge Backend** | Multimodal AI Pre-Curator Loop (`/ai-judge` & `/curate`)| `[IMPLEMENTED]` | Gemini / NVIDIA NIM Vision via `judge4` + `/api/curate/failures` retry modal |
 | **Edge Backend** | Telemetry Recalculation Engine | `[IMPLEMENTED]` | `functions/api/admin/analytics/recalculate.ts` |
 | **Discontinued UI** | Legacy Pastel Landing UI (`App.tsx`) | `[REMOVED]` | Removed from backend repo; default route `/` is `/curate` |
 | **Discontinued Web** | Giscus / Formspree Contact Dependencies | `[REMOVED]` | Migrated to Cloudflare Pages Functions + Resend API |
@@ -1296,17 +1273,19 @@ ECOSYSTEM STRUCTURE:
    - Core Features: Live Drop Simulator (upfront 10-meme FIFO prefetch buffer + lockout bumper with Play Store UTM tracking), 3D interactive phone mockups (5 authentic WebP captures + lightbox zoom), Kage atmospheric UI (Preloader, CustomCursor, GrainOverlay, Vignette, ScrollRail), Section 04.5 Under the Hood, /about (entity overview, quick facts & official channels; Press Kit removed), /privacy policy, Resend edge contact form, Google AdSense unit meme1 (slot 6291908699, ca-pub-2093403233028868), and SEO/GEO (llms.txt, Schema.org).
 
 3. SERVERLESS EDGE BACKEND & INTERNAL WORKBENCHES (meme-capsule-eww.pages.dev - This Repo):
-   - Tech: Cloudflare Pages Functions, Cloudflare D1 (SQLite with additive migrations through 025), Cloudflare R2 (bucket memes, $0.00 egress).
-   - 3-Tier Status Partitioning (Migration 012):
-     * curation_status = 'keep' (111 memes, status = 'active', is_active = 1) -> Live in public Capsule drops.
-     * curation_status = 'excluded' (53 memes, status = 'archived', is_active = 0) -> Authoritatively rejected by Superadmin.
-     * curation_status IS NULL (4,947 memes, status = 'archived', is_active = 0) -> Uncurated backlog.
-     * Total Corpus: 5,111 memes.
+   - Tech: Cloudflare Pages Functions + Standalone Cron Workers (`workers/`) + Google Apps Script Bridge + GitHub Actions Curator, Cloudflare D1 (SQLite with additive migrations through 033), Cloudflare R2 (bucket memes bound as `MEMES_BUCKET`, $0.00 egress).
+   - 5-State Mutually Exclusive Corpus (`draft`, `archive`, `active`, `conflict`, `excluded`):
+     * Strictly managed through single authoritative state writer (`functions/_shared/corpus.ts::transitionMeme`) and single intake entry (`functions/_shared/intake.ts::intakeMeme`). Judge 5 permanently retired in Migration 027; 3 Human Judges + 1 active AI Judge (`ai-judge` / `user-judge4`).
+   - Autonomous Apps Script + GitHub Actions Pipeline (CURRENTLY HARD-PAUSED BY OWNER):
+     * `functions/_shared/rollingBatch.ts`, `driveDedup.ts`, `aiVisionEvaluator.ts`, `drive-bridge.ts`, `bot-status.ts`, `scripts/apps-script/meme-capsule-drive-sync.gs`, `.github/workflows/autonomous-curator.yml`.
+     * HARD PAUSE ACTIVE (`AUTOMATIONS_GLOBALLY_PAUSED = true`): Scheduled cron (`autonomous-curator.yml` `if: false`), Apps Script bridge (`423`), and auto AI loops short-circuit BEFORE any D1 query (0 D1 reads/writes) until explicitly re-enabled by the owner.
+   - Analytics D1 Read Budget Optimization (PR #24):
+     * Live analytics endpoints filter directly on indexed `received_at` and read today's totals from `android_live_minute` / `android_live_presence`; `ANDROID_ANALYTICS_TTL` raised to `300s` and `workers/analyticsAggregator.ts` skips unchanged legacy `meme_events` full scans (max 6h staleness).
    - Internal Tools (Neo-Brutalist dark theme #121212, Anton/Oswald fonts):
-     * /curate & /categorise: Multi-judge consensus curation with Layer 0 keyboard shortcuts (K, E, D, L) and SuperAdmin conflict arbitration.
-     * /admin: Grouped Collection/Curation/Operations navigation, 5-metric status bar, dedicated [EXCLUDED] filter tab, D1/R2 sync, SQL runner, Push Notifications, responsive sidebar, and durable bulk image intake. Legacy Admin Analytics and Admin AI Categorisation UI are removed; retained backend endpoints remain separate from Android telemetry.
-     * /reports: Token-gated moderation dashboard for user-flagged memes (archive / blacklist).
-     * /ai-judge: Multimodal vision loop (Gemini Vision + NVIDIA NIM Llama 3.2 Vision runner) for pre-curation recommendations.
+     * /curate & /categorise: Multi-judge consensus curation (3 Human Judges govern consensus; sole active AI Judge `judge4` runs advisory pre-evaluations and Inspectable Failures Modal `/api/curate/failures`), keyset cursors, Layer 0 keyboard shortcuts, and SuperAdmin conflict arbitration.
+     * /admin: Grouped Collection/Curation/Operations navigation, 5-state `CorpusCategoryCards`, Add Memes (Drive Automation Control Panel + Manual Bulk Upload), paginated R2 sync + Machine 7 ghost purge (`reconcile-r2`), SQL runner, Push Notifications, and Live Notifications & Automation Logs. Legacy Admin Analytics UI remains retired while Android analytics backend/cron remain active.
+     * /reports: Token-gated moderation dashboard for user-flagged memes (archive / blacklist / mark NSFW).
+     * /ai-judge: Multimodal vision loop for pre-curation recommendations.
    - Note: Old pastel root landing UI (App.tsx, styles.css) has been REMOVED. Default route / serves <CurateApp />.
 
 CRITICAL RULES & CONSTRAINTS:
